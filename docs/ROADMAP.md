@@ -1,8 +1,8 @@
 # AAAIM-PathwayAnnotator roadmap
 
-**Version 1.0 · 2026-12-30**
+**Version 1.1 · 2026-12-30**
 
-The Project Maintainer approved the scope revision in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration). Phase 0R awaits independent review. Revised Phase 1 is proposed and requires explicit authorization. [Project status](PROJECT_STATUS.md)
+The Project Maintainer approved the scope revision in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration). Phase 0R was independently accepted. Phase 1 is complete and awaits independent review and Gate 1 approval of the proposed architecture. Phase 2 requires explicit authorization. [Project status](PROJECT_STATUS.md) · [Architecture report](reports/phase_1_report.md)
 
 ## 1. Purpose and scope
 
@@ -111,3 +111,5 @@ Address platforms, local and external model configuration, installation, depende
 The competitive benchmark and hybrid workstreams are superseded. Historical benchmark reproduction, shared comparative datasets, exposure and model-family clustering, competitive accuracy and non-inferiority testing, engine superiority gates, complementarity and oracle-union work, hybrid retrieval, cascades, routing and hybrid validation are outside the active roadmap. They require an explicit future scope change to return. [Historical roadmap v0.7](https://github.com/janisshin/AAAIM-PathwayAnnotator/blob/82ce6ce0228ba109251db21d6a23844ed92ef941/docs/ROADMAP.md)
 
 Roadmap v1.0 supersedes v0.7 by making AAAIM the sole engine and organizing future work around GUI reuse, a stable interchange contract, an incremental prototype and integration, software validation, and optional distribution. Earlier revisions and evidence remain in Git history.
+
+Roadmap v1.1 records independent Phase 0R acceptance and the proposed architecture submitted for Phase 1 review and Gate 1. [Phase 0R review](reviews/phase_0r_review.md) · [Phase 1 report](reports/phase_1_report.md)
