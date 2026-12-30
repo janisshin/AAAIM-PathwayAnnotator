@@ -192,7 +192,7 @@ Create `docs/WORKFLOW.md`.
 Document the following standing workflow:
 
 1. Browser ChatGPT designs the phase and prepares the execution prompt.
-2. Cameron authorizes and submits the prompt.
+2. Project Maintainer authorizes and submits the prompt.
 3. The in-editor agent reads the current roadmap, project status, decision log and relevant prior reports.
 4. The agent executes only the authorized scope.
 5. The agent saves the detailed execution report under `docs/reports/`.
@@ -203,7 +203,7 @@ Document the following standing workflow:
 10. The agent verifies the remote commit SHA independently.
 11. The agent returns a concise execution summary with GitHub links.
 12. Browser ChatGPT independently reviews the published work.
-13. Cameron and browser ChatGPT approve the phase or request corrective work.
+13. Project Maintainer and browser ChatGPT approve the phase or request corrective work.
 
 Establish the following reporting rules:
 

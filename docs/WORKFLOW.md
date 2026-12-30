@@ -3,7 +3,7 @@
 ## Phase execution
 
 1. Browser ChatGPT designs the phase and prepares its execution prompt.
-2. Cameron authorizes and submits the prompt.
+2. Project Maintainer authorizes and submits the prompt.
 3. The in-editor agent reads the [roadmap](ROADMAP.md), [project status](PROJECT_STATUS.md), [decision log](DECISIONS.md), and relevant prior reports and prompts.
 4. The agent executes within the authorized scope.
 5. The agent saves the detailed report under [docs/reports](reports/).
@@ -14,7 +14,7 @@
 10. The agent independently verifies that the remote branch SHA equals the intended local commit.
 11. The agent returns a concise summary with commit-pinned GitHub links.
 12. Browser ChatGPT independently reviews the published commit and available artifacts.
-13. Cameron and the browser reviewer approve the phase or request corrective work. Cameron explicitly authorizes subsequent execution.
+13. Project Maintainer and the browser reviewer approve the phase or request corrective work. Project Maintainer explicitly authorizes subsequent execution.
 
 ## Reports and evidence
 
