@@ -37,7 +37,7 @@ The browser reviewer did not independently inspect the original local-only input
 
 Phase 0A.1 is accepted without corrective work.
 
-Submission of this prompt by Cameron authorizes Phase 0B, including the limited workspace setup and companion documentation publication described below.
+Submission of this prompt by Project Maintainer authorizes Phase 0B, including the limited workspace setup and companion documentation publication described below.
 
 ## 2. Established project objective
 
@@ -238,7 +238,7 @@ The previous published commit contains a personal email address in its Git metad
 
 Do not reproduce that address in documentation or execution summaries.
 
-If a personal email would be exposed by a new commit, report the issue and obtain Cameron's approval before changing Git configuration or publishing that commit.
+If a personal email would be exposed by a new commit, report the issue and obtain Project Maintainer's approval before changing Git configuration or publishing that commit.
 
 Do not change global Git configuration or rewrite existing commit history.
 
@@ -886,7 +886,7 @@ Separately investigate:
 
 Record exact source paths, license names and relevant provisions.
 
-Cameron has reported permission from the PathwayAnnotator owner to integrate or adapt the project.
+Project Maintainer has reported permission from the PathwayAnnotator owner to integrate or adapt the project.
 
 Do not treat this permission as automatically resolving third-party data rights.
 

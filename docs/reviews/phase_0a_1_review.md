@@ -1,6 +1,6 @@
 # Independent review of Phase 0A.1
 
-**Decision.** Accepted without corrective work on 2026-12-30. The browser review was supplied by Cameron in the [Phase 0B authorization](../prompts/phase_0b.md#1-context-and-authorization).
+**Decision.** Accepted without corrective work on 2026-12-30. The browser review was supplied by Project Maintainer in the [Phase 0B authorization](../prompts/phase_0b.md#1-context-and-authorization).
 
 ## Independent browser verification
 

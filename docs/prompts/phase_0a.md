@@ -30,7 +30,7 @@ Do not merge into `main` without explicit approval.
 
 Read `docs/AAAIM_PathwayAnnotator_Roadmap_v0.3.md` in full before proceeding. If unavailable, stop and request its location. Treat the roadmap as project context, not authorization to execute later phases. If instructions conflict, stop and request clarification.
 
-Cameron has established the product goal: an optional AAAIM companion extension incorporating PathwayAnnotator's GUI. Comparative evaluation determines engine selection, defaults and whether hybrid methods add value. It does not reopen the product identity. Do not assume AAAIM is superior; report evidence of inferior or redundant functionality candidly. Hybrid development is conditional; GUI integration is the intended deliverable. Only Cameron can approve changes to this goal.
+Project Maintainer has established the product goal: an optional AAAIM companion extension incorporating PathwayAnnotator's GUI. Comparative evaluation determines engine selection, defaults and whether hybrid methods add value. It does not reopen the product identity. Do not assume AAAIM is superior; report evidence of inferior or redundant functionality candidly. Hybrid development is conditional; GUI integration is the intended deliverable. Only Project Maintainer can approve changes to this goal.
 
 Relevant repositories:
 - https://github.com/sys-bio/AAAIM
@@ -38,7 +38,7 @@ Relevant repositories:
 - https://github.com/sys-bio/PathwayAnnotator
 - https://sys-bio.github.io/PathwayAnnotator/
 
-Cameron reports permission from the PathwayAnnotator owner to integrate/adapt the project. Verify applicable licensing and attribution separately; do not infer upstream endorsement.
+Project Maintainer reports permission from the PathwayAnnotator owner to integrate/adapt the project. Verify applicable licensing and attribution separately; do not infer upstream endorsement.
 
 The preferred architecture is a separate companion repository, provisionally `janisshin/AAAIM-PathwayAnnotator`, for modularity, independent releases, dependency isolation and protection of existing research. The current editor workspace should be a documentation-only sibling folder outside the existing AAAIM repository. Verify this assumption. Exact workspace layout and packaging remain open technical decisions.
 
@@ -110,4 +110,4 @@ L. Proposed next actions: exact steps required to establish the recommended work
 
 ## 10. Stop condition
 
-Stop after delivering the Phase 0A report. Do not advance to Phase 0B, establish the workspace, modify repositories, execute benchmarks or implement features. Await Cameron's explicit approval and further instructions.
+Stop after delivering the Phase 0A report. Do not advance to Phase 0B, establish the workspace, modify repositories, execute benchmarks or implement features. Await Project Maintainer's explicit approval and further instructions.

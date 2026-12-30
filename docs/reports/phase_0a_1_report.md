@@ -2,7 +2,7 @@
 
 ## Scope and starting state
 
-Cameron authorized documentation initialization and publication in the existing public companion repository. The local root resolved to the standalone companion checkout and `origin` to `https://github.com/janisshin/AAAIM-PathwayAnnotator.git`. Local `main`, its tracking ref and independently queried GitHub `main` matched at `f8593c7483dbb64877b4c8c3985c979bbee340df`. No staged or unstaged tracked changes were present. The two untracked files were the original v0.3 roadmap and Phase 0A prompt. The authorized branch `phase/0a-documentation` was absent locally and on GitHub and was created from that base. [Starting commit](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/f8593c7483dbb64877b4c8c3985c979bbee340df)
+Project Maintainer authorized documentation initialization and publication in the existing public companion repository. The local root resolved to the standalone companion checkout and `origin` to `https://github.com/janisshin/AAAIM-PathwayAnnotator.git`. Local `main`, its tracking ref and independently queried GitHub `main` matched at `f8593c7483dbb64877b4c8c3985c979bbee340df`. No staged or unstaged tracked changes were present. The two untracked files were the original v0.3 roadmap and Phase 0A prompt. The authorized branch `phase/0a-documentation` was absent locally and on GitHub and was created from that base. [Starting commit](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/f8593c7483dbb64877b4c8c3985c979bbee340df)
 
 ## Deliverables
 
@@ -57,4 +57,4 @@ Local checks in this report apply to the documentation contents and the prepubli
 
 ## Proposed next actions
 
-Browser ChatGPT independently opens the commit-pinned documents and reviews the evidence, publication safeguards, and status. Cameron then authorizes corrective work or Phase 0B. The approved documentation branch can be reviewed before any separately authorized PR or merge.
+Browser ChatGPT independently opens the commit-pinned documents and reviews the evidence, publication safeguards, and status. Project Maintainer then authorizes corrective work or Phase 0B. The approved documentation branch can be reviewed before any separately authorized PR or merge.
