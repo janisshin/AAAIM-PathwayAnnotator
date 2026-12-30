@@ -1,4 +1,4 @@
-"""Versioned AAAIM annotation interchange contract (1.0).
+"""Versioned AAAIM annotation interchange contract (1.1).
 
 Simple JSON-serializable dictionaries. Optional fields that the source did
 not supply are omitted. Review decisions are stored separately and never
@@ -11,7 +11,7 @@ import copy
 import json
 from typing import Any, Iterable, Mapping, MutableMapping, Optional
 
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION = "1.1"
 
 ENGINE_STATUSES = (
     "recommendation_available",
@@ -24,6 +24,7 @@ ENGINE_STATUSES = (
 )
 
 REVIEW_STATES = ("unreviewed", "accepted", "rejected", "manually_edited")
+ENGINE_REVIEW_STATES = ("accepted", "rejected")
 CHANGE_OPERATIONS = ("add", "remove", "replace")
 ELEMENT_KINDS = ("species", "reaction", "compartment")
 
@@ -34,6 +35,14 @@ class ContractError(ValueError):
 
 class RevisionMismatch(ContractError):
     """Raised when a review decision names a stale or mismatched revision."""
+
+
+class RunMismatch(ContractError):
+    """Raised when a review decision names a different annotation run."""
+
+
+class UnknownModelElement(ContractError):
+    """Raised when saved outputs reference an SId absent from the snapshot."""
 
 
 def element_identity(
@@ -127,8 +136,9 @@ def validate_document(document: Mapping[str, Any]) -> None:
             status = engine.get("status")
             if status not in ENGINE_STATUSES:
                 raise ContractError(f"unsupported engine status: {status}")
+        _assert_unique_proposal_ids(element)
     for decision in document.get("review_decisions") or []:
-        _validate_decision_shape(decision)
+        validate_review_decision(document, decision, importing=True)
 
 
 def find_element(
@@ -144,6 +154,32 @@ def find_element(
     raise ContractError(f"no {element_kind} with SId {sid}")
 
 
+def iter_engine_proposals(element: Mapping[str, Any]) -> Iterable[Mapping[str, Any]]:
+    engine = element.get("engine_result") or {}
+    for group in list(engine.get("recommendations") or []) + list(
+        engine.get("alternatives") or []
+    ):
+        if group.get("proposal_id"):
+            yield group
+
+
+def find_proposal(
+    document: Mapping[str, Any],
+    *,
+    sid: str,
+    element_kind: str,
+    proposal_id: str,
+) -> Mapping[str, Any]:
+    element = find_element(document, sid=sid, element_kind=element_kind)
+    for proposal in iter_engine_proposals(element):
+        if proposal.get("proposal_id") == proposal_id:
+            return proposal
+    raise ContractError(
+        f"proposal {proposal_id} does not belong to {element_kind} {sid} "
+        f"in run {document.get('run_id')}"
+    )
+
+
 def record_review_decision(
     document: Mapping[str, Any],
     decision: Mapping[str, Any],
@@ -153,40 +189,22 @@ def record_review_decision(
     """Return a copy with the review decision recorded.
 
     Engine recommendations on the original document are left unchanged.
-    A mismatched model revision is rejected unless ``flag_stale`` is true,
-    in which case the decision is stored with ``revision_status="stale"``.
+    A mismatched model revision or annotation run is rejected unless
+    ``flag_stale`` is true, in which case the decision is stored with
+    ``revision_status="stale"``.
     """
     validate_document(document)
     updated = copy.deepcopy(document)
-    recorded = copy.deepcopy(dict(decision))
-    _validate_decision_shape(recorded)
-
-    expected_revision = document["model_revision"]
-    decision_revision = recorded.get("model_revision")
-    identity = recorded.get("element") or {}
-    identity_revision = identity.get("model_revision")
-    stale = (
-        decision_revision != expected_revision
-        or identity_revision != expected_revision
-        or identity.get("model_id") != document["model_id"]
-    )
-    if stale:
-        if not flag_stale:
-            raise RevisionMismatch(
-                "review decision model revision does not match the document"
-            )
-        recorded["revision_status"] = "stale"
-    else:
-        recorded["revision_status"] = "current"
-
-    find_element(
-        updated,
-        sid=identity["sid"],
-        element_kind=identity["element_kind"],
+    recorded = validate_review_decision(
+        document,
+        decision,
+        importing=False,
+        flag_stale=flag_stale,
     )
     _assert_engine_result_unchanged(document, updated)
     updated.setdefault("review_decisions", []).append(recorded)
     _assert_engine_result_unchanged(document, updated)
+    validate_document(updated)
     return updated
 
 
@@ -199,11 +217,104 @@ def existing_annotation_ids(element: Mapping[str, Any]) -> list[str]:
     return ids
 
 
+def validate_review_decision(
+    document: Mapping[str, Any],
+    decision: Mapping[str, Any],
+    *,
+    importing: bool = False,
+    flag_stale: bool = False,
+) -> dict[str, Any]:
+    """Validate a review decision against document, element, run and proposal identity.
+
+    The returned mapping is a copy whose ``revision_status`` is computed from
+    the document. A supplied status is never trusted on its own.
+    """
+    recorded = copy.deepcopy(dict(decision))
+    _validate_decision_shape(recorded)
+
+    identity = recorded["element"]
+    stale_revision = (
+        recorded.get("model_revision") != document["model_revision"]
+        or identity.get("model_revision") != document["model_revision"]
+        or identity.get("model_id") != document["model_id"]
+    )
+    stale_run = recorded.get("run_id") != document["run_id"]
+    stale = stale_revision or stale_run
+    claimed = recorded.get("revision_status")
+
+    if stale:
+        if importing:
+            if claimed != "stale":
+                raise ContractError(
+                    "stale review decision cannot be represented as current"
+                )
+        elif not flag_stale:
+            if stale_revision:
+                raise RevisionMismatch(
+                    "review decision model revision does not match the document"
+                )
+            raise RunMismatch(
+                "review decision annotation run does not match the document"
+            )
+        recorded["revision_status"] = "stale"
+    else:
+        if claimed == "stale":
+            raise ContractError(
+                "current review decision cannot be marked stale"
+            )
+        recorded["revision_status"] = "current"
+
+    find_element(
+        document,
+        sid=identity["sid"],
+        element_kind=identity["element_kind"],
+    )
+
+    proposal_id = recorded.get("proposal_id")
+    state = recorded["state"]
+    engine_derived = state in ENGINE_REVIEW_STATES
+    if engine_derived and not proposal_id:
+        raise ContractError(
+            "engine-derived acceptance or rejection requires a proposal_id"
+        )
+
+    if proposal_id and recorded["revision_status"] == "current":
+        proposal = find_proposal(
+            document,
+            sid=identity["sid"],
+            element_kind=identity["element_kind"],
+            proposal_id=str(proposal_id),
+        )
+        if state == "accepted":
+            _assert_acceptance_bound_to_proposal(recorded, proposal)
+    elif proposal_id and recorded["revision_status"] == "stale":
+        try:
+            find_proposal(
+                document,
+                sid=identity["sid"],
+                element_kind=identity["element_kind"],
+                proposal_id=str(proposal_id),
+            )
+        except ContractError:
+            # Historical decisions may refer to proposals from another run.
+            pass
+
+    if state == "manually_edited" and recorded.get("origin") not in (
+        None,
+        "user_manual_edit",
+    ):
+        raise ContractError("manual edits must remain distinguishable from engine proposals")
+
+    return recorded
+
+
 def _validate_decision_shape(decision: Mapping[str, Any]) -> None:
-    required = ("decision_id", "proposal_id", "element", "model_revision", "state")
+    required = ("decision_id", "element", "model_revision", "run_id", "state")
     missing = [key for key in required if key not in decision]
     if missing:
         raise ContractError(f"review decision missing: {', '.join(missing)}")
+    if not str(decision.get("run_id") or "").strip():
+        raise ContractError("review decision run_id is required")
     if decision["state"] not in REVIEW_STATES:
         raise ContractError(f"unsupported review state: {decision['state']}")
     identity = decision["element"]
@@ -221,6 +332,35 @@ def _validate_decision_shape(decision: Mapping[str, Any]) -> None:
             )
 
 
+def _assert_acceptance_bound_to_proposal(
+    decision: Mapping[str, Any],
+    proposal: Mapping[str, Any],
+) -> None:
+    change = decision.get("proposed_change")
+    if not change:
+        return
+    allowed = {
+        str(annotation.get("term"))
+        for annotation in proposal.get("annotations") or []
+        if annotation.get("term")
+    }
+    for annotation in change.get("annotations") or []:
+        term = str(annotation.get("term") or "")
+        if term not in allowed:
+            raise ContractError(
+                "accepted engine proposal cannot authorize an unrelated annotation change"
+            )
+
+
+def _assert_unique_proposal_ids(element: Mapping[str, Any]) -> None:
+    seen: set[str] = set()
+    for proposal in iter_engine_proposals(element):
+        proposal_id = str(proposal["proposal_id"])
+        if proposal_id in seen:
+            raise ContractError(f"duplicate proposal_id: {proposal_id}")
+        seen.add(proposal_id)
+
+
 def _assert_engine_result_unchanged(
     original: Mapping[str, Any],
     updated: Mapping[str, Any],
@@ -235,6 +375,16 @@ def _assert_engine_result_unchanged(
     }
     if original_results != updated_results:
         raise ContractError("review decisions must not mutate engine recommendations")
+    original_existing = {
+        identity_key(element["identity"]): element.get("existing_annotations")
+        for element in original["elements"]
+    }
+    updated_existing = {
+        identity_key(element["identity"]): element.get("existing_annotations")
+        for element in updated["elements"]
+    }
+    if original_existing != updated_existing:
+        raise ContractError("review decisions must not mutate existing annotations")
 
 
 def omit_empty(mapping: MutableMapping[str, Any], keys: Iterable[str]) -> None:

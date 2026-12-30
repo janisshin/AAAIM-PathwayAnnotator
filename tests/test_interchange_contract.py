@@ -7,6 +7,7 @@ PathwayAnnotator, or SBML export.
 from __future__ import annotations
 
 import copy
+import json
 import sys
 from pathlib import Path
 
@@ -24,7 +25,10 @@ from companion.adapter import (  # noqa: E402
 )
 from companion.contract import (  # noqa: E402
     CONTRACT_VERSION,
+    ContractError,
     RevisionMismatch,
+    RunMismatch,
+    UnknownModelElement,
     dumps,
     find_element,
     loads,
@@ -248,16 +252,18 @@ def test_review_decisions_do_not_mutate_engine_recommendations(translated):
 
 def test_rejection_does_not_remove_existing_annotations(translated):
     reviews = read_json(FIXTURES / "synthetic_phase2_review_contract.json")
-    rejection = next(item for item in reviews["decisions"] if item["decision_id"] == "rev-reject-lac")
+    rejection = next(item for item in reviews["decisions"] if item["decision_id"] == "rev-reject-glc")
     updated = record_review_decision(translated, rejection)
+    glucose = find_element(updated, sid="GLC", element_kind="species")
+    assert any(item["term"] == "CHEBI:17234" for item in glucose["existing_annotations"])
+    assert glucose["existing_annotations"] == find_element(
+        translated, sid="GLC", element_kind="species"
+    )["existing_annotations"]
     lactate = find_element(updated, sid="LAC", element_kind="species")
     assert any(item["term"] == "CHEBI:24996" for item in lactate["existing_annotations"])
-    assert lactate["existing_annotations"] == find_element(
-        translated, sid="LAC", element_kind="species"
-    )["existing_annotations"]
     with pytest.raises(Exception):
         bad = copy.deepcopy(rejection)
-        bad["proposed_change"] = {"operation": "remove", "annotations": [{"term": "CHEBI:24996"}]}
+        bad["proposed_change"] = {"operation": "remove", "annotations": [{"term": "CHEBI:17234"}]}
         record_review_decision(translated, bad)
 
 
@@ -282,3 +288,140 @@ def test_acceptance_does_not_remove_unrelated_existing_annotations(translated):
     assert any(item["term"] == "CHEBI:17234" for item in glucose["existing_annotations"])
     lactate = find_element(updated, sid="LAC", element_kind="species")
     assert any(item["term"] == "CHEBI:24996" for item in lactate["existing_annotations"])
+
+
+def _decision(decision_id):
+    reviews = read_json(FIXTURES / "synthetic_phase2_review_contract.json")
+    return copy.deepcopy(
+        next(item for item in reviews["decisions"] if item["decision_id"] == decision_id)
+    )
+
+
+def test_valid_engine_proposal_can_be_accepted_or_rejected(translated):
+    accepted = record_review_decision(translated, _decision("rev-accept-glc"))
+    rejected = record_review_decision(translated, _decision("rev-reject-glc"))
+    assert accepted["review_decisions"][-1]["revision_status"] == "current"
+    assert rejected["review_decisions"][-1]["state"] == "rejected"
+
+
+def test_nonexistent_proposal_reference_is_rejected(translated):
+    decision = _decision("rev-accept-glc")
+    decision["proposal_id"] = "GLC:species:missing"
+    with pytest.raises(ContractError):
+        record_review_decision(translated, decision)
+
+
+def test_proposal_from_another_element_is_rejected(translated):
+    decision = _decision("rev-accept-glc")
+    decision["proposal_id"] = "P53:species:whole_entity:entity:UNIPROT:P04637:1"
+    with pytest.raises(ContractError):
+        record_review_decision(translated, decision)
+
+
+def test_accepted_proposal_cannot_authorize_unrelated_change(translated):
+    decision = _decision("rev-accept-glc")
+    decision["proposed_change"]["annotations"] = [
+        {
+            "term": "UNIPROT:P04637",
+            "namespace": "UNIPROT",
+            "accession": "P04637",
+            "qualifier": "is",
+            "scope": "whole_entity",
+        }
+    ]
+    with pytest.raises(ContractError):
+        record_review_decision(translated, decision)
+
+
+def test_review_decision_from_another_run_is_rejected_or_flagged(translated):
+    decision = _decision("rev-accept-glc")
+    decision["run_id"] = "older-annotation-run"
+    with pytest.raises(RunMismatch):
+        record_review_decision(translated, decision)
+    flagged = record_review_decision(translated, decision, flag_stale=True)
+    recorded = flagged["review_decisions"][-1]
+    assert recorded["revision_status"] == "stale"
+    assert recorded["run_id"] == "older-annotation-run"
+
+
+@pytest.mark.parametrize("kind", ["species", "reaction", "evidence"])
+def test_unknown_saved_output_sids_cannot_create_elements(kind):
+    snapshot = read_json(FIXTURES / "synthetic_phase2_model_snapshot.json")
+    species_rows = read_csv_rows(FIXTURES / "synthetic_phase2_species.csv")
+    reaction_rows = read_csv_rows(FIXTURES / "synthetic_phase2_reactions.csv")
+    evidence = read_jsonl(FIXTURES / "synthetic_phase2_reaction_evidence.jsonl")
+    if kind == "species":
+        species_rows = species_rows + [{"id": "NOT_IN_MODEL", "annotation": "CHEBI:1"}]
+    elif kind == "reaction":
+        reaction_rows = reaction_rows + [{"id": "R_UNKNOWN", "status": "selected"}]
+    else:
+        evidence = evidence + [{"reaction_id": "R_UNKNOWN", "result": {"id": "R_UNKNOWN"}}]
+    with pytest.raises(UnknownModelElement):
+        translate_saved_outputs(
+            model_snapshot=snapshot,
+            run_id="synthetic-phase2-run",
+            species_rows=species_rows,
+            reaction_rows=reaction_rows,
+            reaction_evidence=evidence,
+        )
+
+
+def test_snapshot_elements_without_results_remain_unavailable():
+    snapshot = read_json(FIXTURES / "synthetic_phase2_model_snapshot.json")
+    document = translate_saved_outputs(
+        model_snapshot=snapshot,
+        run_id="synthetic-phase2-run",
+    )
+    glucose = find_element(document, sid="GLC", element_kind="species")
+    reaction = find_element(document, sid="R_HEX", element_kind="reaction")
+    assert glucose["engine_result"]["status"] == "unavailable"
+    assert reaction["engine_result"]["status"] == "unavailable"
+    assert {element["identity"]["sid"] for element in document["elements"]} >= {
+        "c",
+        "GLC",
+        "LAC",
+        "R_HEX",
+    }
+
+
+def test_deserialization_enforces_review_validation(translated):
+    updated = record_review_decision(translated, _decision("rev-accept-glc"))
+    restored = loads(dumps(updated))
+    assert restored["review_decisions"][0]["proposal_id"] == updated["review_decisions"][0]["proposal_id"]
+
+    broken = copy.deepcopy(updated)
+    broken["review_decisions"][0]["proposal_id"] = "missing-proposal"
+    with pytest.raises(ContractError):
+        loads(json.dumps(broken))
+
+    missing_run = copy.deepcopy(updated)
+    missing_run["review_decisions"][0].pop("run_id")
+    with pytest.raises(ContractError):
+        loads(json.dumps(missing_run))
+
+
+def test_imported_stale_decision_cannot_claim_current_status(translated):
+    flagged = record_review_decision(
+        translated, _decision("rev-stale-glc"), flag_stale=True
+    )
+    restored = loads(dumps(flagged))
+    assert restored["review_decisions"][-1]["revision_status"] == "stale"
+
+    forged = copy.deepcopy(flagged)
+    forged["review_decisions"][-1]["revision_status"] = "current"
+    with pytest.raises(ContractError):
+        loads(json.dumps(forged))
+
+
+def test_manual_edit_does_not_require_engine_proposal(translated):
+    decision = _decision("rev-edit-p53")
+    assert "proposal_id" not in decision
+    updated = record_review_decision(translated, decision)
+    recorded = updated["review_decisions"][-1]
+    assert recorded["state"] == "manually_edited"
+    assert recorded["origin"] == "user_manual_edit"
+    assert recorded.get("proposal_id") in (None, "")
+    protein = find_element(updated, sid="P53", element_kind="species")
+    assert protein["engine_result"] == find_element(
+        translated, sid="P53", element_kind="species"
+    )["engine_result"]

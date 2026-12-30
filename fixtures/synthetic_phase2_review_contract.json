@@ -12,6 +12,7 @@
         "sid": "GLC"
       },
       "model_revision": "sha256:synthetic-phase2-fixture-v1",
+      "run_id": "synthetic-phase2-run",
       "state": "accepted",
       "origin": "user_review",
       "proposed_change": {
@@ -28,21 +29,21 @@
       }
     },
     {
-      "decision_id": "rev-reject-lac",
-      "proposal_id": "LAC:existing",
+      "decision_id": "rev-reject-glc",
+      "proposal_id": "GLC:species:whole_entity:entity:CHEBI:17234:1",
       "element": {
         "model_id": "synthetic_phase2",
         "model_revision": "sha256:synthetic-phase2-fixture-v1",
         "element_kind": "species",
-        "sid": "LAC"
+        "sid": "GLC"
       },
       "model_revision": "sha256:synthetic-phase2-fixture-v1",
+      "run_id": "synthetic-phase2-run",
       "state": "rejected",
       "origin": "user_review"
     },
     {
       "decision_id": "rev-edit-p53",
-      "proposal_id": "P53:species:whole_entity:entity:UNIPROT:P04637:1",
       "element": {
         "model_id": "synthetic_phase2",
         "model_revision": "sha256:synthetic-phase2-fixture-v1",
@@ -50,6 +51,7 @@
         "sid": "P53"
       },
       "model_revision": "sha256:synthetic-phase2-fixture-v1",
+      "run_id": "synthetic-phase2-run",
       "state": "manually_edited",
       "origin": "user_manual_edit",
       "proposed_change": {
@@ -75,6 +77,7 @@
         "sid": "GLC"
       },
       "model_revision": "sha256:stale-revision",
+      "run_id": "synthetic-phase2-run",
       "state": "accepted",
       "origin": "user_review"
     }

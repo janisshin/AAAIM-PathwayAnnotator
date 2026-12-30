@@ -1,4 +1,4 @@
-"""Translate AAAIM saved species and reaction outputs into contract 1.0.
+"""Translate AAAIM saved species and reaction outputs into contract 1.1.
 
 The adapter reads saved CSV/JSONL rows or equivalent dictionaries. It does
 not import AAAIM, run inference, or parse SBML. Model structure comes from a
@@ -11,9 +11,9 @@ import csv
 import json
 from collections import defaultdict
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Optional, Sequence, Union
+from typing import Any, Mapping, Optional, Sequence, Union
 
-from .contract import CONTRACT_VERSION, element_identity, new_document
+from .contract import CONTRACT_VERSION, ContractError, UnknownModelElement, element_identity, new_document
 
 PathLike = Union[str, Path]
 
@@ -105,10 +105,11 @@ def translate_saved_outputs(
     species_groups = _group_rows(species_rows or [], id_field="id")
     reaction_groups = _group_rows(reaction_rows or [], id_field="id")
     evidence_by_sid = _index_evidence(reaction_evidence or [])
+    _reject_unknown_sids("species", species_groups, species_by_sid)
+    _reject_unknown_sids("reaction", reaction_groups, reaction_by_sid)
+    _reject_unknown_sids("reaction evidence", evidence_by_sid, reaction_by_sid)
 
-    species_sids = list(dict.fromkeys([*species_by_sid, *species_groups]))
-    for sid in species_sids:
-        snapshot = species_by_sid.get(sid, {"sid": sid})
+    for sid, snapshot in species_by_sid.items():
         elements.append(
             _translate_species(
                 model_id,
@@ -118,9 +119,7 @@ def translate_saved_outputs(
             )
         )
 
-    reaction_sids = list(dict.fromkeys([*reaction_by_sid, *reaction_groups]))
-    for sid in reaction_sids:
-        snapshot = reaction_by_sid.get(sid, {"sid": sid})
+    for sid, snapshot in reaction_by_sid.items():
         elements.append(
             _translate_reaction(
                 model_id,
@@ -570,12 +569,32 @@ def _group_rows(
     return grouped
 
 
+def _reject_unknown_sids(
+    kind: str,
+    observed: Mapping[str, Any],
+    snapshot: Mapping[str, Any],
+) -> None:
+    unknown = sorted(sid for sid in observed if sid not in snapshot)
+    if unknown:
+        raise UnknownModelElement(
+            f"{kind} records reference SIds absent from the model snapshot: "
+            + ", ".join(unknown)
+        )
+
+
 def _index_evidence(
     records: Sequence[Mapping[str, Any]],
 ) -> dict[str, Mapping[str, Any]]:
     indexed: dict[str, Mapping[str, Any]] = {}
     for record in records:
-        sid = _text(record.get("reaction_id") or (record.get("result") or {}).get("id"))
+        reaction_id = _text(record.get("reaction_id"))
+        result_id = _text((record.get("result") or {}).get("id"))
+        if reaction_id and result_id and reaction_id != result_id:
+            raise ContractError(
+                "reaction evidence reaction_id does not match result.id: "
+                f"{reaction_id} != {result_id}"
+            )
+        sid = reaction_id or result_id
         if sid:
             indexed[sid] = record
     return indexed

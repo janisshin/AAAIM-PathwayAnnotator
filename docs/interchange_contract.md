@@ -1,22 +1,24 @@
 # AAAIM annotation interchange contract
 
-**Version 1.0 · Phase 2**
+**Version 1.1 · Phase 2A**
 
-This specification defines the JSON document used to carry AAAIM saved-output results into the future PathwayAnnotator-derived review workflow. AAAIM remains the sole computational annotation engine. The contract is independent of PathwayAnnotator’s native engine, knowledge pack, Rust/WASM build and live inference. [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) · [D014](DECISIONS.md#d014-gui-integration-architecture) · [Phase 2 report](reports/phase_2_report.md)
+This specification defines the JSON document used to carry AAAIM saved-output results into the future PathwayAnnotator-derived review workflow. AAAIM remains the sole computational annotation engine. The contract is independent of PathwayAnnotator’s native engine, knowledge pack, Rust/WASM build and live inference. [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) · [D014](DECISIONS.md#d014-gui-integration-architecture) · [Phase 2 report](reports/phase_2_report.md) · [Phase 2A report](reports/phase_2a_report.md)
 
 ## Contract version
 
-Documents must set `contract_version` to `1.0`. Unknown versions are rejected.
+Documents must set `contract_version` to `1.1`. Unknown versions are rejected.
+
+Version `1.1` is an incompatible pre-Gate-2 revision of `1.0`. Review decisions must now carry `run_id`. Engine-derived acceptance or rejection must reference a proposal that belongs to the named element and current run. Missing run identity is not treated as current. No migration framework is provided.
 
 ## Required document fields
 
 | Field | Semantics |
 | --- | --- |
-| `contract_version` | Interchange version, currently `1.0`. |
+| `contract_version` | Interchange version, currently `1.1`. |
 | `model_id` | Model or session identifier. |
 | `model_revision` | Model revision or input fingerprint. Review decisions bind to this value. |
-| `run_id` | Annotation run identifier. |
-| `elements` | Model elements keyed by stable identity, not list position. |
+| `run_id` | Annotation run identifier. Review decisions bind to this value. |
+| `elements` | Model elements keyed by stable identity, not list position. The companion snapshot is authoritative for membership. |
 
 Optional document fields: `configuration`, `provenance`, `review_decisions`.
 
@@ -24,7 +26,9 @@ Optional document fields: `configuration`, `provenance`, `review_decisions`.
 
 Each element identity contains `model_id`, `model_revision`, `element_kind` (`species`, `reaction` or `compartment`) and SBML `sid`. List positions and PathwayAnnotator pack-local identifiers are not biological model identity.
 
-A review decision must name the same `model_id` and `model_revision` as the document and the referenced element. A stale or mismatched revision is rejected. Callers may instead record the decision with `revision_status` set to `stale`.
+A review decision must name the same `model_id`, `model_revision` and `run_id` as the document and the referenced element. A stale or mismatched revision or run is rejected. Callers may instead record the decision with `revision_status` set to `stale`. A supplied `revision_status` is recomputed from the document and is not trusted on its own. Missing `run_id` is rejected.
+
+The adapter rejects species rows, reaction rows or reaction evidence whose SIds are absent from the model snapshot. It does not create reviewable elements from annotation results. Snapshot elements without saved results remain present with unavailable engine status.
 
 ## Biological model elements
 
@@ -65,9 +69,11 @@ Where the species table does not distinguish no-candidate from other empty outco
 
 ## Review decisions
 
-`review_decisions` are separate from engine results. States: `unreviewed`, `accepted`, `rejected`, `manually_edited`. A decision records `decision_id`, `proposal_id`, element identity, `model_revision` and optional `proposed_change` with operation `add`, `remove` or `replace`.
+`review_decisions` are separate from engine results. States: `unreviewed`, `accepted`, `rejected`, `manually_edited`. A decision records `decision_id`, element identity, `model_revision`, `run_id` and optional `proposed_change` with operation `add`, `remove` or `replace`. Engine recommendations and alternatives keep the existing `proposal_id` values.
 
-Recording a decision copies the document and leaves `engine_result` unchanged. Rejection does not imply removal of an existing annotation. Acceptance does not imply removal of unrelated annotations. Manual edits remain distinguishable through `origin=user_manual_edit`. This phase does not implement a persistent review database.
+Engine-derived `accepted` or `rejected` decisions must reference a `proposal_id` that exists on the named element in the current document run. An accepted payload may authorize only annotation terms belonging to that proposal. Manual edits remain possible without an engine `proposal_id` and stay distinguishable through `origin=user_manual_edit`.
+
+Recording and deserialization share the same review validation. Recording a decision copies the document and leaves `engine_result` and existing annotations unchanged. Rejection does not imply removal of an existing annotation. Acceptance does not imply removal of unrelated annotations. Stale decisions may be preserved only when explicitly marked stale after verification. This phase does not implement a persistent review database.
 
 ## Source-output mapping
 
