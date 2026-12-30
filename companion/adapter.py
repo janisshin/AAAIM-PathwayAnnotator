@@ -1,4 +1,4 @@
-"""Translate AAAIM saved species and reaction outputs into contract 1.1.
+"""Translate AAAIM saved species and reaction outputs into contract 1.2.
 
 The adapter reads saved CSV/JSONL rows or equivalent dictionaries. It does
 not import AAAIM, run inference, or parse SBML. Model structure comes from a

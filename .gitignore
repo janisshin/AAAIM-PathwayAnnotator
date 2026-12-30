@@ -229,3 +229,7 @@ __marimo__/
 
 # Local-only reports, temporary runs, caches and restricted resources
 /.local/
+
+# Frontend build output and downloaded toolchain artifacts
+/frontend/dist/
+/frontend/target/

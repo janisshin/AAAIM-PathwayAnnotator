@@ -1,12 +1,12 @@
 # Project status
 
-The extension under development uses **AAAIM as its sole computational annotation engine**. It adapts PathwayAnnotator’s graphical model presentation and review, acceptance, rejection and editing workflows. Standalone AAAIM remains independent. [Roadmap v1.3](ROADMAP.md) · [Approved D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) · [Approved D014](DECISIONS.md#d014-gui-integration-architecture) · [Companion repository](https://github.com/janisshin/AAAIM-PathwayAnnotator)
+The extension under development uses **AAAIM as its sole computational annotation engine**. It adapts PathwayAnnotator’s graphical model presentation and review, acceptance, rejection and editing workflows. Standalone AAAIM remains independent. [Roadmap v1.4](ROADMAP.md) · [Approved D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) · [Approved D014](DECISIONS.md#d014-gui-integration-architecture) · [Companion repository](https://github.com/janisshin/AAAIM-PathwayAnnotator)
 
 ## Current phase
 
-**Phase 1 is accepted and Gate 1 is approved.** D014 records the GUI integration architecture. Phase 2 received independent review; Gate 2 approval was withheld pending contract-integrity corrections. **Phase 2A is complete and awaiting independent review.** Gate 2 remains unapproved. Phase 3 remains unauthorized. [Phase 2 review](reviews/phase_2_review.md) · [Phase 2A prompt](prompts/phase_2a.md) · [Interchange contract](interchange_contract.md) · [Phase 2A report](reports/phase_2a_report.md) · [Gate 2](ROADMAP.md#phase-2--aaaim-annotation-interchange-contract)
+**Phase 2A is accepted and Gate 2 is approved.** The Project Maintainer authorized Phase 3. **Phase 3 is complete and awaiting independent review.** Gate 3 remains unapproved. Phase 4 remains unauthorized. [Phase 2A review](reviews/phase_2a_review.md) · [Phase 3 prompt](prompts/phase_3.md) · [Interchange contract](interchange_contract.md) · [Phase 3 report](reports/phase_3_report.md) · [Gate 3](ROADMAP.md#phase-3--gui-review-prototype)
 
-Runtime compatibility, frontend extraction and SBML round-trip fidelity remain unverified.
+The prototype reviews synthetic saved AAAIM interchange results. Live AAAIM integration and SBML export fidelity remain unverified.
 
 ## Historical foundation
 
@@ -22,9 +22,10 @@ Runtime compatibility, frontend extraction and SBML round-trip fidelity remain u
 | Phase 0R — Scope revision | Independently accepted without corrective work. [Review](reviews/phase_0r_review.md) |
 | Phase 1 — Targeted GUI integration design | Independently accepted without corrective work. Gate 1 approved. [Review](reviews/phase_1_review.md) · [Report](reports/phase_1_report.md) |
 | Phase 2 — AAAIM annotation interchange contract | Independently reviewed. Architecture and isolation were satisfactory. Four contract-integrity corrections were required. Gate 2 withheld. [Review](reviews/phase_2_review.md) · [Report](reports/phase_2_report.md) |
+| Phase 2A — Contract integrity corrections | Independently accepted for GUI prototyping. Gate 2 approved. Complete assertion validation remained required before real annotation export. [Review](reviews/phase_2a_review.md) · [Report](reports/phase_2a_report.md) |
 
 The former competitive benchmark, engine selection and hybrid workstream is superseded. Earlier reports, prompts, reviews, commits and branches remain historical evidence. [Prior roadmap](https://github.com/janisshin/AAAIM-PathwayAnnotator/blob/82ce6ce0228ba109251db21d6a23844ed92ef941/docs/ROADMAP.md)
 
 ## Open integration decisions
 
-D014 approves selective PathwayAnnotator view reuse, a local Python service boundary, Python model ownership and saved-output review before live inference. Phase 2A revises the interchange contract to version 1.1. Final web framework, packaging, SBML writing, frontend extraction and live AAAIM jobs remain later authorized work. Gate 2 has not been approved. [D014](DECISIONS.md#d014-gui-integration-architecture) · [Phase 2A report](reports/phase_2a_report.md)
+D014 approves selective PathwayAnnotator view reuse, a local Python service boundary, Python model ownership and saved-output review before live inference. Phase 3 implements that saved-output review prototype against interchange contract 1.2. Live AAAIM jobs, SBML writing, packaging and production service architecture remain later authorized work. Gate 3 has not been approved. [D014](DECISIONS.md#d014-gui-integration-architecture) · [Phase 3 report](reports/phase_3_report.md)

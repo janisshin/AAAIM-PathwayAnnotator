@@ -1,20 +1,22 @@
 # AAAIM annotation interchange contract
 
-**Version 1.1 · Phase 2A**
+**Version 1.2 · Phase 3**
 
-This specification defines the JSON document used to carry AAAIM saved-output results into the future PathwayAnnotator-derived review workflow. AAAIM remains the sole computational annotation engine. The contract is independent of PathwayAnnotator’s native engine, knowledge pack, Rust/WASM build and live inference. [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) · [D014](DECISIONS.md#d014-gui-integration-architecture) · [Phase 2 report](reports/phase_2_report.md) · [Phase 2A report](reports/phase_2a_report.md)
+This specification defines the JSON document used to carry AAAIM saved-output results into the PathwayAnnotator-derived review workflow. AAAIM remains the sole computational annotation engine. The contract is independent of PathwayAnnotator’s native engine, knowledge pack, Rust/WASM build and live inference. [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) · [D014](DECISIONS.md#d014-gui-integration-architecture) · [Phase 2 report](reports/phase_2_report.md) · [Phase 2A report](reports/phase_2a_report.md) · [Phase 3 report](reports/phase_3_report.md)
 
 ## Contract version
 
-Documents must set `contract_version` to `1.1`. Unknown versions are rejected.
+Documents must set `contract_version` to `1.2`. Unknown versions are rejected.
 
-Version `1.1` is an incompatible pre-Gate-2 revision of `1.0`. Review decisions must now carry `run_id`. Engine-derived acceptance or rejection must reference a proposal that belongs to the named element and current run. Missing run identity is not treated as current. No migration framework is provided.
+Version `1.1` was an incompatible revision of `1.0`. Review decisions must carry `run_id`. Engine-derived acceptance or rejection must reference a proposal that belongs to the named element and current run. Missing run identity is not treated as current.
+
+Version `1.2` is an incompatible revision of `1.1`. Engine-derived acceptance is constructed from the referenced proposal and must match the complete scientifically meaningful assertion: database namespace, accession or term, biological qualifier, whole-entity versus component scope, component identity, and the permitted `add` operation. Rejection must not authorize any model annotation change. Imported decisions must include a valid `revision_status`. No migration framework is provided.
 
 ## Required document fields
 
 | Field | Semantics |
 | --- | --- |
-| `contract_version` | Interchange version, currently `1.1`. |
+| `contract_version` | Interchange version, currently `1.2`. |
 | `model_id` | Model or session identifier. |
 | `model_revision` | Model revision or input fingerprint. Review decisions bind to this value. |
 | `run_id` | Annotation run identifier. Review decisions bind to this value. |
@@ -71,9 +73,9 @@ Where the species table does not distinguish no-candidate from other empty outco
 
 `review_decisions` are separate from engine results. States: `unreviewed`, `accepted`, `rejected`, `manually_edited`. A decision records `decision_id`, element identity, `model_revision`, `run_id` and optional `proposed_change` with operation `add`, `remove` or `replace`. Engine recommendations and alternatives keep the existing `proposal_id` values.
 
-Engine-derived `accepted` or `rejected` decisions must reference a `proposal_id` that exists on the named element in the current document run. An accepted payload may authorize only annotation terms belonging to that proposal. Manual edits remain possible without an engine `proposal_id` and stay distinguishable through `origin=user_manual_edit`.
+Engine-derived `accepted` or `rejected` decisions must reference a `proposal_id` that exists on the named element in the current document run. Current acceptance is constructed from that proposal when no payload is supplied. A supplied acceptance payload must match the proposal’s complete assertion, including namespace, accession or term, qualifier, scope, component identity and operation `add`. Acceptance cannot authorize removal or replacement. Rejection must not include a `proposed_change`. Manual edits remain possible without an engine `proposal_id` and stay distinguishable through `origin=user_manual_edit`.
 
-Recording and deserialization share the same review validation. Recording a decision copies the document and leaves `engine_result` and existing annotations unchanged. Rejection does not imply removal of an existing annotation. Acceptance does not imply removal of unrelated annotations. Stale decisions may be preserved only when explicitly marked stale after verification. This phase does not implement a persistent review database.
+Recording and deserialization share the same review validation. Recording a decision copies the document and leaves `engine_result` and existing annotations unchanged. Imported decisions must carry `revision_status` of `current` or `stale`; missing or invalid status is rejected rather than treated as current authorization. Stale decisions may be preserved only when explicitly marked stale after verification. This phase does not implement a persistent review database or SBML export.
 
 ## Source-output mapping
 
@@ -90,4 +92,5 @@ Grounded reaction CSV columns used when present: `id`, `display_name`, `annotati
 - Empty species rows may contain placeholder `match_score=0.0`; that placeholder is not treated as a candidate score.
 - Not every qualifier or component combination has been exercised beyond the synthetic fixtures.
 - Rule-based reaction tables, live `AnnotationResult` objects and SBML writers are outside this contract implementation.
-- Runtime GUI compatibility, live integration and SBML export fidelity are unverified.
+- Runtime GUI compatibility of saved-output review is demonstrated by the Phase 3 prototype. Live integration and SBML export fidelity remain unverified.
+- Complete assertion validation is implemented for prototype review actions. Actual SBML annotation application is not implemented.

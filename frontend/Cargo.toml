@@ -1,0 +1,22 @@
+[package]
+name = "aaaim-review"
+description = "Saved-output AAAIM annotation review prototype adapted from PathwayAnnotator presentation components."
+version = "0.3.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+console_error_panic_hook = "0.1.7"
+js-sys = "0.3.107"
+leptos = { version = "0.8", features = ["csr"] }
+serde_json = "1.0.154"
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+web-sys = { version = "0.3.107", features = ["Window", "Request", "RequestInit", "RequestMode", "Headers", "Response"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"

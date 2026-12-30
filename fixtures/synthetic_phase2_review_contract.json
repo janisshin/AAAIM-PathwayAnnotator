@@ -14,19 +14,7 @@
       "model_revision": "sha256:synthetic-phase2-fixture-v1",
       "run_id": "synthetic-phase2-run",
       "state": "accepted",
-      "origin": "user_review",
-      "proposed_change": {
-        "operation": "add",
-        "annotations": [
-          {
-            "term": "CHEBI:4167",
-            "namespace": "CHEBI",
-            "accession": "4167",
-            "qualifier": "is",
-            "scope": "whole_entity"
-          }
-        ]
-      }
+      "origin": "user_review"
     },
     {
       "decision_id": "rev-reject-glc",

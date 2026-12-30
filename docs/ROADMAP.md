@@ -1,8 +1,8 @@
 # AAAIM-PathwayAnnotator roadmap
 
-**Version 1.3 · 2026-12-30**
+**Version 1.4 · 2026-12-30**
 
-The Project Maintainer approved the scope revision in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) and the GUI integration architecture in [D014](DECISIONS.md#d014-gui-integration-architecture). Phase 1 was independently accepted and Gate 1 approved. Phase 2 was independently reviewed; Gate 2 approval was withheld pending contract-integrity corrections. Phase 2A is complete and awaits independent review. Phase 3 requires explicit authorization. [Project status](PROJECT_STATUS.md) · [Architecture report](reports/phase_1_report.md) · [Interchange contract](interchange_contract.md)
+The Project Maintainer approved the scope revision in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) and the GUI integration architecture in [D014](DECISIONS.md#d014-gui-integration-architecture). Phase 1 was independently accepted and Gate 1 approved. Phase 2A was independently accepted and Gate 2 approved. Phase 3 is complete and awaits independent review. Phase 4 requires explicit authorization. [Project status](PROJECT_STATUS.md) · [Architecture report](reports/phase_1_report.md) · [Interchange contract](interchange_contract.md) · [Phase 3 report](reports/phase_3_report.md)
 
 ## 1. Purpose and scope
 
@@ -55,7 +55,7 @@ Represent retrieval scores, model confidence and calibrated probabilities separa
 
 **Deliverables** — Versioned specification, minimal adapter implementation, representative fixtures, and automated contract tests.
 
-**Gate 2** — Verify that the contract faithfully represents AAAIM outputs and preserves annotation behavior. Independent Phase 2 review withheld Gate 2 pending four contract-integrity corrections. Phase 2A is the corrective step within Phase 2 and is submitted for independent review. Gate 2 remains unapproved. [Phase 2 review](reviews/phase_2_review.md) · [Contract](interchange_contract.md) · [Phase 2A report](reports/phase_2a_report.md)
+**Gate 2** — Approved. Independent Phase 2 review withheld Gate 2 pending four contract-integrity corrections. Phase 2A completed those corrections and was accepted for GUI prototyping. [Phase 2 review](reviews/phase_2_review.md) · [Phase 2A review](reviews/phase_2a_review.md) · [Contract](interchange_contract.md) · [Phase 2A report](reports/phase_2a_report.md)
 
 ### Phase 3 — GUI review prototype
 
@@ -63,7 +63,7 @@ Use saved AAAIM outputs or cleared fixtures to build the smallest useful Pathway
 
 **Deliverable** — A working review prototype that operates on saved outputs independently of live inference.
 
-**Gate 3** — Approve the workflow and verify that it accurately presents AAAIM results.
+**Gate 3** — Approve the workflow and verify that it accurately presents AAAIM results. Phase 3 is submitted for independent review. Gate 3 remains unapproved. [Phase 3 report](reports/phase_3_report.md)
 
 ### Phase 4 — Live AAAIM integration
 
@@ -117,3 +117,5 @@ Roadmap v1.1 records independent Phase 0R acceptance and the proposed architectu
 Roadmap v1.2 records Phase 1 acceptance, Gate 1 approval, D014 and the Phase 2 interchange contract submitted for independent review. [Phase 1 review](reviews/phase_1_review.md) · [Phase 2 report](reports/phase_2_report.md)
 
 Roadmap v1.3 records Phase 2 independent review, withheld Gate 2 approval, and Phase 2A contract-integrity corrections. [Phase 2 review](reviews/phase_2_review.md) · [Phase 2A report](reports/phase_2a_report.md)
+
+Roadmap v1.4 records Phase 2A acceptance, Gate 2 approval, and the Phase 3 saved-output GUI review prototype submitted for independent review. Future phase objectives are unchanged. [Phase 2A review](reviews/phase_2a_review.md) · [Phase 3 report](reports/phase_3_report.md)

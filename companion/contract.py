@@ -1,4 +1,4 @@
-"""Versioned AAAIM annotation interchange contract (1.1).
+"""Versioned AAAIM annotation interchange contract (1.2).
 
 Simple JSON-serializable dictionaries. Optional fields that the source did
 not supply are omitted. Review decisions are stored separately and never
@@ -11,7 +11,7 @@ import copy
 import json
 from typing import Any, Iterable, Mapping, MutableMapping, Optional
 
-CONTRACT_VERSION = "1.1"
+CONTRACT_VERSION = "1.2"
 
 ENGINE_STATUSES = (
     "recommendation_available",
@@ -27,6 +27,15 @@ REVIEW_STATES = ("unreviewed", "accepted", "rejected", "manually_edited")
 ENGINE_REVIEW_STATES = ("accepted", "rejected")
 CHANGE_OPERATIONS = ("add", "remove", "replace")
 ELEMENT_KINDS = ("species", "reaction", "compartment")
+REVISION_STATUSES = ("current", "stale")
+ASSERTION_FIELDS = (
+    "namespace",
+    "accession",
+    "term",
+    "qualifier",
+    "scope",
+    "component_id",
+)
 
 
 class ContractError(ValueError):
@@ -180,6 +189,44 @@ def find_proposal(
     )
 
 
+def assertion_from_annotation(
+    annotation: Mapping[str, Any],
+    proposal: Optional[Mapping[str, Any]] = None,
+) -> dict[str, Any]:
+    """Return the scientifically meaningful fields of one annotation assertion."""
+    record: dict[str, Any] = {}
+    for field in ASSERTION_FIELDS:
+        value = annotation.get(field)
+        if value in (None, "") and proposal is not None and field in (
+            "scope",
+            "component_id",
+        ):
+            value = proposal.get(field)
+        if value not in (None, ""):
+            record[field] = value
+    if "scope" not in record:
+        record["scope"] = "whole_entity"
+    if "term" not in record and record.get("namespace") and record.get("accession"):
+        record["term"] = f"{record['namespace']}:{record['accession']}"
+    return record
+
+
+def proposed_change_from_proposal(proposal: Mapping[str, Any]) -> dict[str, Any]:
+    """Construct the only change an engine-derived acceptance may authorize."""
+    annotations = [
+        assertion_from_annotation(annotation, proposal)
+        for annotation in proposal.get("annotations") or []
+    ]
+    if not annotations:
+        raise ContractError("engine proposal has no annotation assertion to accept")
+    for annotation in annotations:
+        if not annotation.get("term") and not (
+            annotation.get("namespace") and annotation.get("accession")
+        ):
+            raise ContractError("engine proposal assertion is missing a database term")
+    return {"operation": "add", "annotations": annotations}
+
+
 def record_review_decision(
     document: Mapping[str, Any],
     decision: Mapping[str, Any],
@@ -227,10 +274,11 @@ def validate_review_decision(
     """Validate a review decision against document, element, run and proposal identity.
 
     The returned mapping is a copy whose ``revision_status`` is computed from
-    the document. A supplied status is never trusted on its own.
+    the document. A supplied status is never trusted on its own. Engine-derived
+    acceptance is bound to the authoritative proposal assertion.
     """
     recorded = copy.deepcopy(dict(decision))
-    _validate_decision_shape(recorded)
+    _validate_decision_shape(recorded, importing=importing)
 
     identity = recorded["element"]
     stale_revision = (
@@ -278,37 +326,48 @@ def validate_review_decision(
             "engine-derived acceptance or rejection requires a proposal_id"
         )
 
-    if proposal_id and recorded["revision_status"] == "current":
-        proposal = find_proposal(
-            document,
-            sid=identity["sid"],
-            element_kind=identity["element_kind"],
-            proposal_id=str(proposal_id),
-        )
-        if state == "accepted":
-            _assert_acceptance_bound_to_proposal(recorded, proposal)
-    elif proposal_id and recorded["revision_status"] == "stale":
+    proposal: Optional[Mapping[str, Any]] = None
+    if proposal_id:
         try:
-            find_proposal(
+            proposal = find_proposal(
                 document,
                 sid=identity["sid"],
                 element_kind=identity["element_kind"],
                 proposal_id=str(proposal_id),
             )
         except ContractError:
+            if recorded["revision_status"] == "current":
+                raise
             # Historical decisions may refer to proposals from another run.
-            pass
+            proposal = None
 
-    if state == "manually_edited" and recorded.get("origin") not in (
-        None,
-        "user_manual_edit",
-    ):
-        raise ContractError("manual edits must remain distinguishable from engine proposals")
+    if state == "accepted":
+        _bind_acceptance_to_proposal(
+            recorded,
+            proposal,
+            importing=importing,
+        )
+    elif state == "rejected":
+        if recorded.get("proposed_change") is not None:
+            raise ContractError(
+                "rejection must not authorize any model annotation change"
+            )
+    elif state == "manually_edited":
+        if recorded.get("origin") != "user_manual_edit":
+            raise ContractError(
+                "manual edits must remain distinguishable from engine proposals"
+            )
+        if not recorded.get("proposed_change"):
+            raise ContractError("manual edits must include an explicit proposed_change")
 
     return recorded
 
 
-def _validate_decision_shape(decision: Mapping[str, Any]) -> None:
+def _validate_decision_shape(
+    decision: Mapping[str, Any],
+    *,
+    importing: bool,
+) -> None:
     required = ("decision_id", "element", "model_revision", "run_id", "state")
     missing = [key for key in required if key not in decision]
     if missing:
@@ -321,15 +380,63 @@ def _validate_decision_shape(decision: Mapping[str, Any]) -> None:
     if not isinstance(identity, Mapping):
         raise ContractError("review decision element must be an identity object")
     identity_key(identity)
+    claimed = decision.get("revision_status")
+    if importing:
+        if claimed in (None, ""):
+            raise ContractError("imported review decision is missing revision_status")
+        if claimed not in REVISION_STATUSES:
+            raise ContractError(f"invalid revision_status: {claimed}")
+    elif claimed not in (None, "") and claimed not in REVISION_STATUSES:
+        raise ContractError(f"invalid revision_status: {claimed}")
     change = decision.get("proposed_change")
     if change is not None:
         operation = change.get("operation")
         if operation not in CHANGE_OPERATIONS:
             raise ContractError(f"unsupported change operation: {operation}")
-        if decision["state"] == "rejected" and operation == "remove":
+        if decision["state"] == "rejected":
             raise ContractError(
-                "rejection must not imply removal of an existing annotation"
+                "rejection must not authorize any model annotation change"
             )
+
+
+def _bind_acceptance_to_proposal(
+    recorded: MutableMapping[str, Any],
+    proposal: Optional[Mapping[str, Any]],
+    *,
+    importing: bool,
+) -> None:
+    current = recorded.get("revision_status") == "current"
+    if current:
+        if proposal is None:
+            raise ContractError(
+                "engine-derived acceptance requires the referenced proposal"
+            )
+        authorized = proposed_change_from_proposal(proposal)
+        supplied = recorded.get("proposed_change")
+        if supplied is None:
+            if importing:
+                raise ContractError(
+                    "current engine-derived acceptance is missing the proposal assertion"
+                )
+            recorded["proposed_change"] = authorized
+            return
+        recorded["proposed_change"] = copy.deepcopy(dict(supplied))
+        _assert_acceptance_bound_to_proposal(recorded, proposal)
+        return
+
+    # Stale decisions cannot authorize current model changes. If a payload is
+    # present and the proposal is still identifiable, the assertion must still
+    # match that proposal.
+    supplied = recorded.get("proposed_change")
+    if supplied is None:
+        return
+    if supplied.get("operation") != "add":
+        raise ContractError(
+            "engine-derived acceptance may only authorize adding the referenced "
+            "proposal; removal or replacement requires an explicit manual edit"
+        )
+    if proposal is not None:
+        _assert_acceptance_bound_to_proposal(recorded, proposal)
 
 
 def _assert_acceptance_bound_to_proposal(
@@ -338,18 +445,36 @@ def _assert_acceptance_bound_to_proposal(
 ) -> None:
     change = decision.get("proposed_change")
     if not change:
-        return
-    allowed = {
-        str(annotation.get("term"))
-        for annotation in proposal.get("annotations") or []
-        if annotation.get("term")
-    }
-    for annotation in change.get("annotations") or []:
-        term = str(annotation.get("term") or "")
-        if term not in allowed:
-            raise ContractError(
-                "accepted engine proposal cannot authorize an unrelated annotation change"
-            )
+        raise ContractError(
+            "engine-derived acceptance must include the referenced proposal assertion"
+        )
+    operation = change.get("operation")
+    if operation != "add":
+        raise ContractError(
+            "engine-derived acceptance may only authorize adding the referenced "
+            "proposal; removal or replacement requires an explicit manual edit"
+        )
+    expected = [
+        _assertion_key(item)
+        for item in proposed_change_from_proposal(proposal)["annotations"]
+    ]
+    actual = [
+        _assertion_key(assertion_from_annotation(annotation))
+        for annotation in change.get("annotations") or []
+    ]
+    if not actual:
+        raise ContractError(
+            "engine-derived acceptance must include the referenced proposal assertion"
+        )
+    if sorted(actual) != sorted(expected):
+        raise ContractError(
+            "accepted engine proposal cannot authorize an unrelated annotation change"
+        )
+
+
+def _assertion_key(annotation: Mapping[str, Any]) -> tuple[str, ...]:
+    record = assertion_from_annotation(annotation)
+    return tuple(str(record.get(field) or "") for field in ASSERTION_FIELDS)
 
 
 def _assert_unique_proposal_ids(element: Mapping[str, Any]) -> None:
