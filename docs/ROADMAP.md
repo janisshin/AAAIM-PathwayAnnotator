@@ -1,7 +1,7 @@
 # AAAIM--PathwayAnnotator Expansion: Master Roadmap
 
-**Version:** 0.6 --- Benchmark methodology audit and execution principles, 2026-12-30\
-**Status:** Phase 0A accepted for documentation and workspace planning, with outstanding verification items. Phases 0A.1 and 0B independently accepted. Phase 0C audit complete and awaiting independent review.\
+**Version:** 0.7 --- AAAIM evidence consolidation and comparative compatibility, 2026-12-30\
+**Status:** Phase 0A accepted for documentation and workspace planning, with outstanding verification items. Phases 0A.1, 0B and 0C independently accepted. Phase 0D complete and awaiting independent review.\
 **Authority:** Project Maintainer approves phase transitions and repository changes. This document provides context, not blanket execution authorization.
 
 ## 1. Purpose and scope
@@ -68,7 +68,7 @@ For any proposed substantial additional investigation, the Execution Agent must 
 -   0A (editor): read-only repository/worktree inventory, remote state, protected artifacts, computational environment, workspace options and version-pinning proposal. No cloning, fetching into existing repos, branch changes, installation or file modifications. Use the separate Phase 0A execution prompt.
 -   0B (editor): audit PathwayAnnotator source for species/reaction/compartment inference, normalization, candidate generation, ranking, confidence, network propagation, stoichiometry, APIs, CLI, GUI, dependencies and licensing.
 -   0C (editor): audit PathwayAnnotator benchmark, reference criteria, exclusions, knowledge-base construction, source versions, splits, potential leakage and reproducibility.
--   0D (editor): audit AAAIM implementation and benchmark compatibility, exact configurations, partitions, candidate outputs, references and artifact availability.
+-   0D (Execution Agent): consolidate existing AAAIM evidence, identify candidate baseline configurations and reusable artifacts, assess comparison-specific exposure and compatibility, and identify the minimum remaining work. Reuse established findings under D012 and inspect new evidence only to resolve material gaps. Phase 0D does not rerun benchmarks or reaudit the full engine.
 -   0E (browser): consolidate source-grounded technical and scientific assessment.
 -   0F (joint): approve Phase 0 findings, workspace setup and Phase 1 protocol.
 
@@ -148,7 +148,7 @@ Prefer a separately versioned AAAIM companion repository; evaluate optional AAAI
 
 ## 7. Current state and next action
 
-Phase 0A was accepted for documentation and workspace planning, with outstanding verification items. Phases 0A.1 and 0B were published and independently accepted. The [Phase 0C benchmark audit](reports/phase_0c_report.md) awaits independent review. Phase 0D and subsequent phases require separate authorization. The separately approved execution prompt controls immediate scope. If the roadmap and prompt conflict, stop and request clarification. See [project status](PROJECT_STATUS.md), [decisions](DECISIONS.md), and the [development workflow](WORKFLOW.md).
+Phase 0A was accepted for documentation and workspace planning, with outstanding verification items. Phases 0A.1, 0B and 0C were published and independently accepted. See the [Phase 0C review](reviews/phase_0c_review.md). The [Phase 0D consolidation](reports/phase_0d_report.md) awaits independent review. Phase 0E and subsequent phases, including Phase 1, require separate authorization. The separately approved execution prompt controls immediate scope. If the roadmap and prompt conflict, stop and request clarification. See [project status](PROJECT_STATUS.md), [decisions](DECISIONS.md), and the [development workflow](WORKFLOW.md).
 
 ## 8. Open decisions and limitations
 
@@ -163,3 +163,4 @@ This is a planning document, not a source-verified implementation specification.
 - v0.4: recorded the existing public companion repository, approval of Option B, repository-level browser access and the pending commit-level review, persistent phase prompts and reports, and qualified Phase 0A acceptance. Preserved the comparative methodology and phase gates.
 - v0.5 (2026-12-30): recorded independent Phase 0A.1 acceptance and successful commit-level GitHub access, Phase 0B authorization and audit review status, and the continued authorization gate for subsequent phases.
 - v0.6 (2026-12-30): recorded Phase 0B acceptance and Phase 0C review status, adopted neutral role identifiers, and established project-wide Codex usage conservation. The product objective, scientific methodology, phase definitions and decision gates are unchanged.
+- v0.7 (2026-12-30): recorded Phase 0C acceptance and Phase 0D review status, and narrowed Phase 0D execution to evidence consolidation and comparative compatibility under D012. Product and scientific objectives, subsequent phases and decision gates are preserved.
