@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Companion project local credentials and machine settings
+.env.*
+!.env.example
+/config.local.toml
+
+# Local-only reports, temporary runs, caches and restricted resources
+/.local/
