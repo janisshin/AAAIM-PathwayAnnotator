@@ -2,9 +2,9 @@
 
 ## Phase execution
 
-1. Browser ChatGPT designs the phase and prepares its execution prompt.
+1. The Scientific and Technical Reviewer designs the phase and prepares its execution prompt.
 2. Project Maintainer authorizes and submits the prompt.
-3. The in-editor agent reads the [roadmap](ROADMAP.md), [project status](PROJECT_STATUS.md), [decision log](DECISIONS.md), and relevant prior reports and prompts.
+3. The Execution Agent reads the [roadmap](ROADMAP.md), [project status](PROJECT_STATUS.md), [decision log](DECISIONS.md), and relevant prior reports and prompts.
 4. The agent executes within the authorized scope.
 5. The agent saves the detailed report under [docs/reports](reports/).
 6. When publication is authorized, the agent preserves the execution prompt under [docs/prompts](prompts/).
@@ -13,8 +13,10 @@
 9. The agent pushes the authorized branch.
 10. The agent independently verifies that the remote branch SHA equals the intended local commit.
 11. The agent returns a concise summary with commit-pinned GitHub links.
-12. Browser ChatGPT independently reviews the published commit and available artifacts.
-13. Project Maintainer and the browser reviewer approve the phase or request corrective work. Project Maintainer explicitly authorizes subsequent execution.
+12. The Scientific and Technical Reviewer independently reviews the published commit and available artifacts.
+13. The Project Maintainer and Scientific and Technical Reviewer assess the phase at the applicable integration gate. The Project Maintainer explicitly authorizes subsequent execution.
+
+Apply [D012](DECISIONS.md#d012-conserve-codex-usage) to each phase. Limit work to decisions that advance [D013’s GUI integration objective](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration), reuse accepted evidence and cleared fixtures, and seek Project Maintainer approval before substantial additional investigations. Preserve standalone AAAIM, its scientific behavior and protected repositories and artifacts.
 
 ## Reports and evidence
 

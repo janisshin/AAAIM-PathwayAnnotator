@@ -1,166 +1,113 @@
-# AAAIM--PathwayAnnotator Expansion: Master Roadmap
+# AAAIM-PathwayAnnotator roadmap
 
-**Version:** 0.7 --- AAAIM evidence consolidation and comparative compatibility, 2026-12-30\
-**Status:** Phase 0A accepted for documentation and workspace planning, with outstanding verification items. Phases 0A.1, 0B and 0C independently accepted. Phase 0D complete and awaiting independent review.\
-**Authority:** Project Maintainer approves phase transitions and repository changes. This document provides context, not blanket execution authorization.
+**Version 1.0 · 2026-12-30**
+
+The Project Maintainer approved the scope revision in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration). Phase 0R awaits independent review. Revised Phase 1 is proposed and requires explicit authorization. [Project status](PROJECT_STATUS.md)
 
 ## 1. Purpose and scope
 
-Develop an optional AAAIM companion extension that reuses PathwayAnnotator’s GUI and exposes scientifically justified annotation methods while preserving standalone AAAIM. This product identity is established by Project Maintainer. Strict comparative evaluation determines which engines and defaults the extension should offer, not its identity. Accept that deterministic annotation may supersede some or all existing AAAIM annotation algorithms. Do not assume LLM superiority. Hybrid development is conditional; GUI integration is the intended deliverable. Any proposal to abandon or materially change that deliverable requires a separate explicit decision by Project Maintainer.
+Develop an optional AAAIM extension for human-in-the-loop annotation of biological models. **AAAIM is the sole computational annotation backbone.** Adapt PathwayAnnotator’s graphical model presentation and curation workflow for inspecting candidates, accepting or rejecting recommendations, making manual edits, and exporting the reviewed model. The pipeline will operate without PathwayAnnotator’s native annotation algorithms and knowledge pack.
 
-Repositories: - https://github.com/sys-bio/AAAIM (upstream) - https://github.com/janisshin/AAAIM (development fork) - https://github.com/sys-bio/PathwayAnnotator - https://sys-bio.github.io/PathwayAnnotator/ (application)
+Keep standalone AAAIM usable independently of GUI dependencies. Preserve the chemical, protein, gene, complex and reaction capabilities of the selected AAAIM configuration. The integration must faithfully represent those outputs and preserve the biological and mathematical semantics of input models.
 
-Project Maintainer reports permission from the PathwayAnnotator owner to integrate/adapt the project. Verify license, attribution and redistribution obligations separately. Option B is approved for modularity and isolation. The existing public companion repository is janisshin/AAAIM-PathwayAnnotator. It will use independently pinned engines and isolated external working resources. Exact workspace layout, API design and packaging remain subject to approval. Upstream endorsement remains unverified.
+Develop in the [existing companion repository](https://github.com/janisshin/AAAIM-PathwayAnnotator). Reuse the [approved workspace isolation](DECISIONS.md), [pinned GUI source and architecture findings](reports/phase_0b_report.md), [licensing inventory](audits/pathwayannotator_licensing_inventory.md), and [AAAIM interfaces, configurations and regression evidence](reports/phase_0d_report.md). Treat those source pins as evidence snapshots. Select implementation pins and distribution arrangements in their authorized phases.
 
-## 2. Responsibilities and execution protocol
+## 2. Permanent safeguards
 
-The Scientific and Technical Reviewer prepares phase prompts, methods and acceptance criteria, then reviews evidence and interprets results. The Execution Agent inspects local sources, manages environments, implements authorized changes, runs authorized experiments and tests, and reports the evidence. The Project Maintainer approves decisions, transfers prompts and reports, and authorizes modifications. Use these role identifiers in new project documentation, prompts, reports and reviews.
+Use the roles Project Maintainer, Scientific and Technical Reviewer, and Execution Agent. The Project Maintainer authorizes each phase. The Scientific and Technical Reviewer independently reviews its published evidence. Approval at a gate and authorization to begin the next phase are separate recorded steps. [Development workflow](WORKFLOW.md)
 
-For each phase, the Scientific and Technical Reviewer designs the prompt and the Project Maintainer authorizes it. The Execution Agent performs and publishes the authorized work. The Scientific and Technical Reviewer reviews GitHub and the report, and the Project Maintainer approves progression or corrective work. Never advance automatically. Report blockers, deviations, exact commands, paths, commit SHAs, artifact hashes where applicable, and PASS/FAIL/UNVERIFIED acceptance checks. Separate verified observations from hypotheses and recommendations.
+### 2.1 Repository, publication and scientific integrity
 
-Protect existing main branches, manuscript branches, pending PRs, frozen benchmark artifacts, checkpoints, private archives and May--Sershen/Cook--Antotate case studies. No destructive Git operations, dependency changes, downloads, expensive inference, commits, pushes or upstream changes without phase-specific authorization. Do not disclose secrets or bypass permissions. Use isolated environments and pinned versions. Do not change denominators, reference labels, frozen configurations or statistical thresholds without approval.
-
-### 2.1 Mandatory GitHub publication and independent review
-
-The public companion repository already exists. Every authorized write-enabled phase must publish its reviewable deliverables to GitHub before requesting phase acceptance. Authorization of a write-enabled phase includes committing and pushing its approved deliverables to the approved companion repository and phase branch, unless the execution prompt explicitly restricts publication. Read-only phases, including 0A, remain exempt. Repository creation, visibility changes, upstream modifications, merges and releases require separate explicit approval.
-
-- Use a dedicated phase or feature branch in the designated companion repository (`janisshin/AAAIM-PathwayAnnotator`). Do not push to protected AAAIM or PathwayAnnotator repositories, or directly to companion main unless specifically authorized.
-- Review the diff, stage only scoped files, run required tests and create descriptive commits. Publish code, tests, configurations, documentation, manifests and permitted reproducible results. Do not publish credentials, private data, restricted artifacts, large weights or caches; provide safe manifests and hashes for excluded artifacts where appropriate.
-- Push the phase branch and independently verify the remote branch HEAD equals the intended local commit SHA. Report repository URL, branch, full commit SHA, commit and comparison URLs, changed files, test results, artifact locations and any unpublished changes. Open a PR only when authorized; do not merge without approval.
-- The Scientific and Technical Reviewer independently reviews the actual GitHub commit, available artifacts and execution report. The Project Maintainer approves the phase after review. If GitHub access, push, remote verification or artifact publication fails, report the blocker and stop at the review gate; do not claim publication or acceptance. If no changes were needed, report the verified existing SHA and explain why no commit was created.
-- The Scientific and Technical Reviewer verified repository and commit-level access and opened the expected files. Continue to independently review the exact published commit for each authorized phase. See the [Phase 0A.1 review](reviews/phase_0a_1_review.md) and [Phase 0B review](reviews/phase_0b_review.md).
-
-- Maintain authorized execution prompts in [docs/prompts](prompts/) and detailed execution reports in [docs/reports](reports/) as version-controlled Markdown. Update [project status](PROJECT_STATUS.md) and the [decision log](DECISIONS.md) with each authorized publication. A read-only phase may publish through a separately authorized documentation task.
+- Use isolated companion work and preserve existing AAAIM manuscript and benchmark artifacts, private archives, protected branches and worktrees. Changes to either upstream project require separate authorization.
+- Publish authorized prompts, reports and other deliverables on dedicated GitHub branches. Verify the full remote SHA and provide commit-pinned review links. Merges, tags and releases require explicit approval.
+- Establish explicit AAAIM source, model, reference-resource and selection-policy identities. Keep scientific method changes distinct from software integration changes, and obtain separate authorization for method changes.
+- Preserve evidence, provenance and uncertainty. User edits must preserve model semantics and remain distinguishable from engine predictions. Keep protected data, credentials, weights and caches outside published Git.
 
 ### 2.2 Codex usage conservation
 
-All subsequent phases must conserve Codex usage while preserving scientific validity, reproducibility, statistical rigor, data integrity and essential software testing. [Approved decision D012](DECISIONS.md#d012-conserve-codex-usage)
+[D012](DECISIONS.md#d012-conserve-codex-usage) remains a permanent requirement. Reuse accepted evidence, target relevant source paths, prototype at the smallest useful scale, and avoid redundant documents, checks and inference. Investigate only what informs the current decision. Defer nonessential work and stop once the evidence is sufficient. The Execution Agent must explain the expected value and obtain Project Maintainer approval before substantial additional investigations. Maintain scientific validity, reproducibility, statistical rigor, data integrity and essential software testing.
 
-- Perform investigations only when they materially inform a scientific or engineering decision.
-- Reuse verified evidence and inspect the relevant source files and functions.
-- Run only the experiments needed for the current question. Begin with the smallest scientifically meaningful experiment and scale only when required.
-- Prefer one substantive phase report and verify results rigorously without redundant checks.
-- Defer nonessential investigations until the decision requires them. Stop investigating when sufficient evidence supports the next decision.
+## 3. Active phases and gates
 
-For any proposed substantial additional investigation, the Execution Agent must explain its expected value and obtain Project Maintainer approval before proceeding.
+### Phase 0 — Project foundation and scope revision
 
-## 3. Consolidated roadmap
+Preserve the accepted investigations, repository organization, source pins, GUI and model-editing findings, licensing evidence, and AAAIM configuration and regression records. Record D013 and the [disposition of historical phases](PROJECT_STATUS.md#historical-foundation). The Project Maintainer has selected AAAIM for the extension. Comparative research is closed under the revised scope.
 
-| Phase | Browser ChatGPT | In-editor agent | Required output |
-| --- | --- | --- | --- |
-| 0 | Audit design and review | Inventory and source audit | Verified architecture and provenance report |
-| 1 | Reproduction criteria | Reproduce baselines | Reproduction report |
-| 2 | Shared benchmark protocol | Construct datasets and manifests | Frozen benchmark and leakage audit |
-| 3 | Experimental design | Run head-to-head experiments | Paired predictions and evidence |
-| 4 | Statistical design and interpretation | Calculate metrics and resources | Comparative results and uncertainty |
-| 5 | Interpret complementarity | Analyze paired errors | Decision Gate A report |
-| 6 | Select justified hybrid methods | Implement approved variants | Tested hybrid prototypes |
-| 7 | Independent validation design | Run locked evaluation | Decision Gate B report |
-| 8 | Architecture and contracts | Verify and implement adapters | Integration design and implementation |
-| 9 | User workflow design | Implement GUI | Human review interface |
-| 10 | Acceptance criteria | Regression and integration tests | Scientific/software validation |
-| 11 | Release review | Packaging and documentation | Decision Gate C release package |
+### Phase 1 — Targeted GUI integration design
 
-## 4. Workstream A --- Scientific comparison
+Reuse Phase 0B to identify reusable GUI components and the seams where the existing interface assumes a native engine, pack-local identifiers, or a knowledge pack. Evaluate ways to replace or abstract those dependencies and represent AAAIM’s broader entity types. Examine the boundary between Python-based AAAIM and the Rust/WASM frontend. Assess which import, model editing and export components to retain. Confirm licensing and attribution for the proposed reuse.
 
-### Phase 0 --- Repository and methodology audit
+Compare implementation approaches on integration feasibility, maintenance and effort. Adapt the useful components at the scope the design requires.
 
--   0A (editor): read-only repository/worktree inventory, remote state, protected artifacts, computational environment, workspace options and version-pinning proposal. No cloning, fetching into existing repos, branch changes, installation or file modifications. Use the separate Phase 0A execution prompt.
--   0B (editor): audit PathwayAnnotator source for species/reaction/compartment inference, normalization, candidate generation, ranking, confidence, network propagation, stoichiometry, APIs, CLI, GUI, dependencies and licensing.
--   0C (editor): audit PathwayAnnotator benchmark, reference criteria, exclusions, knowledge-base construction, source versions, splits, potential leakage and reproducibility.
--   0D (Execution Agent): consolidate existing AAAIM evidence, identify candidate baseline configurations and reusable artifacts, assess comparison-specific exposure and compatibility, and identify the minimum remaining work. Reuse established findings under D012 and inspect new evidence only to resolve material gaps. Phase 0D does not rerun benchmarks or reaudit the full engine.
--   0E (browser): consolidate source-grounded technical and scientific assessment.
--   0F (joint): approve Phase 0 findings, workspace setup and Phase 1 protocol.
+**Deliverables** — GUI component reuse map, integration architecture recommendation, dependency and licensing assessment, and minimal prototype implementation plan.
 
-Phase 0A compared a dedicated AAAIM worktree, a separate companion repository, and an independent benchmarking workspace. Project Maintainer approved Option B, the existing companion repository outside the AAAIM checkouts, with independently pinned engines and isolated external resources. Workspace setup and source cloning require separate authorization. Gate: verified source paths, commits, methods and feasible isolation; unresolved limitations explicitly recorded.
+**Gate 1** — The Project Maintainer and Scientific and Technical Reviewer approve the architecture before substantial implementation.
 
-### Phase 1 --- Reproduce existing benchmarks
+### Phase 2 — AAAIM annotation interchange contract
 
-Reproduce PathwayAnnotator's native benchmark and knowledge-base build at pinned versions. Reuse frozen AAAIM outputs when provenance and configurations match; rerun only where necessary and authorized. Document expected/observed results, discrepancies and environments. Verify author-reported performance rather than treating it as established comparative evidence.
+Start with AAAIM’s public interfaces and reuse existing output structures where practical. Define a versioned contract covering these fields where the selected AAAIM configuration supplies them.
 
-Candidate AAAIM resources (inventory and provenance must be verified): species benchmark; 4,379 curated reactions across 68 models; 969-reaction validation partition; historical 163-reaction selection experiment; May--Sershen and Cook--Antotate. The 969 partition was used for configuration selection and is not an untouched test set. Case studies are regression fixtures, not independent generalization evidence. Do not assume the historical 163 set is independent.
+- Stable model-element identifiers, species and reaction distinctions, entity classifications, and existing model annotations.
+- Candidate namespaces and accessions, descriptions, ranks and scores, selected recommendations, evidence and provenance.
+- Abstention, exclusion, technical failure and user review or acceptance state.
 
-Gate: reproducible baselines or documented and accepted deviations.
+Represent retrieval scores, model confidence and calibrated probabilities separately. Keep missing confidence absent. The GUI must represent AAAIM candidates independently of the PathwayAnnotator pack. Use cleared AAAIM outputs and small synthetic fixtures.
 
-### Phase 2 --- Construct and freeze shared benchmark
+**Deliverables** — Versioned specification, minimal adapter implementation, representative fixtures, and automated contract tests.
 
-Three tracks: (1) native end-to-end utility using intended resources; (2) controlled comparison with harmonized inputs, identifiers and reference criteria where feasible; (3) generalization to held-out model families. Report resource/coverage differences rather than artificially equating incompatible engines.
+**Gate 2** — Verify that the contract faithfully represents AAAIM outputs and preserves annotation behavior.
 
-Cluster related models; audit duplicates and family overlap across task-specific training, knowledge-base construction, validation and test. Audit external resources for copied models and mappings. Remove target annotations and unintended reference hints from inputs. Confirm species information supplied to reaction methods is identical in controlled conditions. Document residual LLM pretraining exposure and unavailable provenance. Reserve a separate locked hybrid test partition before inspecting comparative outcomes; if unavailable, do not claim independent hybrid validation.
+### Phase 3 — GUI review prototype
 
-Freeze strict and equivalence-aware reference criteria, eligibility, denominators, dataset manifests, input transformations, primary endpoints, statistical methods and decision margins before test evaluation. Accept verified equivalent IDs and multiple valid references under the equivalence-aware protocol. Distinguish erroneous references, related but non-equivalent IDs, no database equivalent, insufficient information, and modeling sinks/bookkeeping reactions. Adjudicate disputed references independently and preferably blinded to engine identity; log changes and report sensitivity analyses.
+Use saved AAAIM outputs or cleared fixtures to build the smallest useful PathwayAnnotator-derived review workflow. Support navigation, species and reaction inspection, entity types, recommendations and alternatives, evidence and provenance, and accept, reject, edit and review-state controls. Represent protein, gene and complex annotations independently of the original metabolic knowledge representation.
 
-Gate: approved frozen protocol and leakage audit. If fair isolation cannot be achieved, label affected comparisons exploratory.
+**Deliverable** — A working review prototype that operates on saved outputs independently of live inference.
 
-### Phase 3 --- Head-to-head evaluation
+**Gate 3** — Approve the workflow and verify that it accurately presents AAAIM results.
 
-Species: compare native engines on identical models; stratify small molecules, proteins, genes, complexes, generic entities, abbreviations, uninformative and misleading names. Separate common supported scope from full user-facing scope; report unsupported entities rather than silently dropping them.
+### Phase 4 — Live AAAIM integration
 
-Reactions: PathwayAnnotator native; PathwayAnnotator with confirmed species (if supported); AAAIM retrieval-only; AAAIM full pipeline; AAAIM with confirmed species. Use identical confirmed species inputs for controlled comparison; keep oracle-assisted results separate from native end-to-end results. Compare retrieval and final selection separately where candidate rankings exist.
+Connect the prototype to AAAIM. Support model import, species and reaction annotation, configuration and provider selection, progress and cancellation, error reporting and recovery, review and acceptance, and annotated-model export. Define how accepted or corrected species identities are supplied to the downstream reaction workflow.
 
-Robustness suite (separate from natural benchmark): remove names/annotations, abbreviations, spelling errors, remove reaction names, reverse reaction representations, proton/water representation changes, incomplete reactions. Validate that transformations preserve intended biological meaning or explicitly label information loss.
+Keep review state distinct from engine predictions. Reuse valid intermediate results when inputs and configuration match. Make external provider data transmission explicit and handle credentials securely. Preserve AAAIM’s existing scientific annotation behavior and use the integration layer for orchestration.
 
-Gate: complete paired predictions, provenance, runtime logs and documented failures for all approved conditions.
+**Deliverable** — An end-to-end AAAIM GUI extension.
 
-### Phase 4 --- Statistical and computational analysis
+**Gate 4** — Verify import, annotation, review and export together.
 
-Scientific metrics: top-1 accuracy on fixed eligible denominator; Recall@3/5/10 and MRR only when meaningful rankings exist; coverage; selective accuracy; false annotation and abstention rates; appropriate exclusion; model-macro accuracy; confidence calibration and risk--coverage where supported. Report counts and denominators, unsupported cases, and both strict and equivalence-aware scores. Do not equate raw retrieval scores with calibrated confidence.
+### Phase 5 — Integration validation and regression testing
 
-Computational metrics: cold/warm runtime, per-entity runtime, peak RAM/VRAM, API cost, storage, setup complexity, hardware and reproducibility. Separate setup/index building from inference. Repeat stochastic configurations under a predefined protocol.
+Validate software behavior using existing cleared AAAIM case studies, fixtures and saved results. Use May–Sershen and Cook–Antotate where suitable. Add small targeted fixtures only when an important behavior lacks coverage.
 
-Use paired effect sizes and 95% confidence intervals with model-family clustering (paired cluster bootstrap or justified alternative). Conventional McNemar only as secondary analysis with independence caveat. Prespecify primary outcomes and multiple-comparison handling. Non-inferiority margin requires scientific justification and approval before testing; two percentage points is illustrative only, not approved. Insufficient precision is inconclusive, not evidence of equivalence.
+| Validation area | Required evidence |
+| --- | --- |
+| Annotation parity | Equivalent standalone and GUI-integrated inputs and configurations produce equivalent results, accounting for documented stochastic behavior. |
+| Candidate fidelity | Identifiers, ranks, evidence and provenance appear correctly. |
+| Review correctness | Acceptance, rejection and editing produce the intended changes and status. |
+| Entity coverage | Supported chemicals, proteins, genes, complexes and reactions are represented correctly. |
+| Existing annotations | Preexisting annotations survive unless explicitly edited. |
+| SBML fidelity | Mathematics, biological semantics, identifiers, compartments, reaction definitions and supported metadata survive round-trip. |
+| Export safety | Export writes only authorized annotation changes. |
+| Failure recovery | Interrupted or failed jobs preserve models and review state. |
+| Dependency isolation | Standalone AAAIM works without GUI dependencies. |
+| Basic usability | The annotation review workflow is understandable and functional. |
 
-### Phase 5 --- Complementarity and decision gate A
+**Deliverables** — Automated integration/regression tests, validation results, known limitations, and a release-readiness assessment.
 
-Tabulate both correct, only PathwayAnnotator correct, only AAAIM correct, neither correct, and abstention/exclusion outcomes. Analyze disagreements with shared error taxonomy: candidate coverage, ranking, selection, naming, context, ontology granularity, reference defects and reaction representation. Report oracle union as theoretical ceiling, not attainable hybrid accuracy.
+**Gate 5** — Approve software correctness and model preservation before release preparation.
 
-Decision Gate A (Project Maintainer + browser): - AAAIM materially better: retain primary engine where supported. - PathwayAnnotator materially better: prefer it in supported scope. - Comparable performance with lower deterministic cost: consider deterministic default. - Different strengths or complementary errors: consider targeted hybrid/routing. - Negligible incremental AAAIM value: report candidly, recommend engine changes or narrower scope, and discuss implications with Project Maintainer; do not automatically cancel the GUI extension. - Inconclusive evidence: obtain more data or qualify claims; do not force a winner.
+### Phase 6 — Packaging, documentation and release
 
-Discuss material implications for existing manuscript claims with coauthors. Existing valid experiments are not automatically invalidated by a stronger baseline. Do not modify manuscript or frozen results without separate approval.
+Choose an optional distribution and launch mechanism that follows the approved architecture, minimizes dependencies, and preserves standalone AAAIM installation and execution. Illustrative product goals are `pip install "aaaim[gui]"` and `aaaim studio`. The packaging mechanism and commands require future decisions.
 
-## 5. Workstream B --- Conditional hybrid development
+Address platforms, local and external model configuration, installation, dependencies, troubleshooting, licensing and attribution, distribution permissions, version compatibility, and release procedures. The intended architecture runs without PathwayAnnotator knowledge-pack resources. Any proposal to redistribute such resources requires independent justification and authorization.
 
-### Phase 6 --- Implement only justified configurations
+**Deliverables** — Installable optional extension, user and developer documentation, release artifacts, and compatibility and licensing records.
 
-H1 parallel independent predictions and disagreement review; H2 deterministic-first cascade with validated fallback criteria; H3 structured and dense candidate fusion followed by grounded selection; H4 entity-specific routing; H5 iterative species/reaction contextual refinement. Select only variants supported by Phase 5 evidence. Tune routing, thresholds and fusion on development data only. Track added complexity, cost and error propagation.
+**Gate 6** — The Project Maintainer must approve merging, tagging, publishing or releasing the extension.
 
-### Phase 7 --- Independent hybrid validation
+## 4. Historical scope and revision record
 
-Evaluate selected hybrid against both standalone baselines on reserved locked data, using Phase 4 metrics. No tuning on final test outcomes. Demonstrate meaningful gains in accuracy, coverage, reliability, efficiency or measured curation burden. Decision Gate B: approve only if benefits justify complexity; otherwise retain standalone methods or stop hybrid development.
+The competitive benchmark and hybrid workstreams are superseded. Historical benchmark reproduction, shared comparative datasets, exposure and model-family clustering, competitive accuracy and non-inferiority testing, engine superiority gates, complementarity and oracle-union work, hybrid retrieval, cascades, routing and hybrid validation are outside the active roadmap. They require an explicit future scope change to return. [Historical roadmap v0.7](https://github.com/janisshin/AAAIM-PathwayAnnotator/blob/82ce6ce0228ba109251db21d6a23844ed92ef941/docs/ROADMAP.md)
 
-## 6. Workstream C --- Intended AAAIM GUI extension
-
-### Phase 8 --- Integration architecture
-
-Reuse PathwayAnnotator interface as the intended GUI foundation; report technical or licensing blockers and seek approval for any alternative. Define provider contract for native, AAAIM and validated hybrid engines as justified. Preserve entity IDs, candidates, evidence, provenance, configuration, confidence semantics, abstention/exclusion reasons and errors. Consider local Python service and existing frontend, but verify actual interfaces first. Keep standalone AAAIM behavior intact. Document local versus external API data flows and privacy implications.
-
-### Phase 9 --- Human-in-the-loop review
-
-Inspect evidence and alternatives; compare disagreements; accept, reject, edit, defer and selectively reannotate; preserve existing annotations unless explicitly changed; export curated SBML and audit report. Distinguish retrieval failure, ambiguity, abstention and intentional exclusion. Consider disagreement-based prioritization and measure curator burden if making usability claims.
-
-### Phase 10 --- Integration testing
-
-Use May--Sershen and Cook--Antotate as regression fixtures. Verify standalone/GUI prediction parity, serialization, rejected annotations not applied, preservation of existing annotations, correct sink handling, unchanged SBML mathematical semantics, provenance export/reimport, interrupted job recovery and error handling. Test supported platforms and privacy boundaries.
-
-### Phase 11 --- Packaging and release
-
-Prefer a separately versioned AAAIM companion repository; evaluate optional AAAIM extras, companion installation and upstream integration as distribution mechanisms. Proposed commands (not existing features): `pip install "aaaim[gui]"` and `aaaim studio`. Pin dependencies, document installation, model/data requirements, attribution, licenses, usage and limitations. Independent versioning; no release tag or publication without approval. Decision Gate C: approve only after scientific reliability, integration tests, usability and distribution requirements are met.
-
-## 7. Current state and next action
-
-Phase 0A was accepted for documentation and workspace planning, with outstanding verification items. Phases 0A.1, 0B and 0C were published and independently accepted. See the [Phase 0C review](reviews/phase_0c_review.md). The [Phase 0D consolidation](reports/phase_0d_report.md) awaits independent review. Phase 0E and subsequent phases, including Phase 1, require separate authorization. The separately approved execution prompt controls immediate scope. If the roadmap and prompt conflict, stop and request clarification. See [project status](PROJECT_STATUS.md), [decisions](DECISIONS.md), and the [development workflow](WORKFLOW.md).
-
-## 8. Open decisions and limitations
-
-This is a planning document, not a source-verified implementation specification. PathwayAnnotator's candidate ranking exposure, configurable knowledge-base exclusions, confirmed-species input support, benchmark reproducibility and licensing need verification. AAAIM baseline commit and independent test availability remain to be established. Statistical margins, sample size, exact workspace layout, GUI architecture, packaging and release timing are not approved. Update this roadmap only after reviewed decisions; maintain a dated revision history.
-
-## 9. Revision history
-
-- v0.1: initial comparative evaluation and integration proposal.
-- v0.2: clarified that the AAAIM extension is the established product goal; comparative results determine engine selection, hybrid development and defaults. Preferred separate companion repository for isolation, not product uncertainty. No execution authorization granted.
-
-- v0.3: added mandatory scoped commits, pushes, remote SHA verification and independent GitHub review for authorized write-enabled phases; Phase 0A remains read-only.
-- v0.4: recorded the existing public companion repository, approval of Option B, repository-level browser access and the pending commit-level review, persistent phase prompts and reports, and qualified Phase 0A acceptance. Preserved the comparative methodology and phase gates.
-- v0.5 (2026-12-30): recorded independent Phase 0A.1 acceptance and successful commit-level GitHub access, Phase 0B authorization and audit review status, and the continued authorization gate for subsequent phases.
-- v0.6 (2026-12-30): recorded Phase 0B acceptance and Phase 0C review status, adopted neutral role identifiers, and established project-wide Codex usage conservation. The product objective, scientific methodology, phase definitions and decision gates are unchanged.
-- v0.7 (2026-12-30): recorded Phase 0C acceptance and Phase 0D review status, and narrowed Phase 0D execution to evidence consolidation and comparative compatibility under D012. Product and scientific objectives, subsequent phases and decision gates are preserved.
+Roadmap v1.0 supersedes v0.7 by making AAAIM the sole engine and organizing future work around GUI reuse, a stable interchange contract, an incremental prototype and integration, software validation, and optional distribution. Earlier revisions and evidence remain in Git history.

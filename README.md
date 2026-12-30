@@ -1,12 +1,11 @@
 # AAAIM-PathwayAnnotator
 
-An optional AAAIM extension under development that will incorporate PathwayAnnotator’s GUI. Comparative evaluation will determine which annotation engines the extension supports and how they are configured by default. Hybrid development depends on the evidence.
+An optional GUI extension for AAAIM, under development. **AAAIM provides all annotation computation.** The extension adapts PathwayAnnotator’s graphical model presentation and curation workflow so users can inspect recommendations and evidence, accept or reject candidates, and edit annotations before exporting a reviewed biological model. Standalone AAAIM remains usable independently of the GUI.
 
-- [Master roadmap](docs/ROADMAP.md)
-- [Project status](docs/PROJECT_STATUS.md)
+The active project scope is GUI integration. Competitive benchmarking and hybrid annotation development were superseded by [D013](docs/DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration).
+
+- [Roadmap v1.0](docs/ROADMAP.md)
+- [Project status and historical evidence](docs/PROJECT_STATUS.md)
 - [Decision log](docs/DECISIONS.md)
 - [Development workflow](docs/WORKFLOW.md)
-- [Phase 0A inventory report](docs/reports/phase_0a_report.md)
-- [Phase 0A.1 documentation report](docs/reports/phase_0a_1_report.md)
-- [Phase 0A.1 independent review](docs/reviews/phase_0a_1_review.md)
-- [Phase 0B PathwayAnnotator source audit](docs/reports/phase_0b_report.md)
+- [Phase 0R scope revision](docs/reports/phase_0r_report.md)
