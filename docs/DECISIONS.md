@@ -16,6 +16,12 @@ Project Maintainer approved D001–D011 in the [Phase 0A.1 authorization](prompt
 | D010 | **Approved.** Version authorized execution prompts and detailed phase reports. | The browser reviewer and later sessions need recoverable instructions and evidence. [Reporting protocol](WORKFLOW.md#reports-and-evidence) | Record blockers, scope and approval state. A read-only phase requires separate authorization for documentation publication. |
 | D011 | **Approved.** Use publication-safe documentation for the currently public repository. | Private resources, personal paths, and restricted scientific details may appear in local evidence. [Publication record](reports/phase_0a_report.md#publication-record) | Publish cleared material and record omissions. Keep restricted records outside published Git. Visibility or access changes require separate approval. |
 
+## D012 Conserve Codex usage
+
+**Approved.** Codex usage conservation is a project-wide requirement for all subsequent phases. Reuse verified evidence, investigate only material scientific or engineering questions, inspect targeted source paths, and begin experiments at the smallest scientifically meaningful scale. Prefer consolidated reports, efficient verification and explicit deferral. Stop investigations once the next decision has sufficient evidence.
+
+This decision preserves scientific validity, reproducibility, statistical rigor, data integrity and essential software testing. For any proposed substantial additional investigation, the Execution Agent must explain the expected decision value and obtain Project Maintainer approval before proceeding. Reconsider the scope of deferred work when a concrete decision or validity requirement depends on it. [Phase 0C execution priorities](prompts/phase_0c.md#1-objective-and-execution-priorities) · [Roadmap requirement](ROADMAP.md#22-codex-usage-conservation)
+
 ## Open decisions
 
 AAAIM baseline and default-engine selection, hybrid selection, final workspace paths and packaging, companion licensing, attribution, and source-specific redistribution remain open. The reported PathwayAnnotator adaptation permission is recorded in the roadmap. Official upstream endorsement remains unverified.

@@ -1,7 +1,7 @@
 # AAAIM--PathwayAnnotator Expansion: Master Roadmap
 
-**Version:** 0.5 --- Independent documentation review and PathwayAnnotator source audit, 2026-12-30\
-**Status:** Phase 0A accepted for documentation and workspace planning, with outstanding verification items. Phase 0A.1 independently accepted. Phase 0B was authorized and its source audit awaits independent review.\
+**Version:** 0.6 --- Benchmark methodology audit and execution principles, 2026-12-30\
+**Status:** Phase 0A accepted for documentation and workspace planning, with outstanding verification items. Phases 0A.1 and 0B independently accepted. Phase 0C audit complete and awaiting independent review.\
 **Authority:** Project Maintainer approves phase transitions and repository changes. This document provides context, not blanket execution authorization.
 
 ## 1. Purpose and scope
@@ -14,9 +14,9 @@ Project Maintainer reports permission from the PathwayAnnotator owner to integra
 
 ## 2. Responsibilities and execution protocol
 
-Browser ChatGPT: scientific design, methodology, execution prompts, review of evidence, interpretation, acceptance criteria and recommendations. In-editor agent: local source inspection, environment management, implementation, experiments, testing and structured execution reports. Project Maintainer: approves decisions, transfers prompts/reports and authorizes modifications.
+The Scientific and Technical Reviewer prepares phase prompts, methods and acceptance criteria, then reviews evidence and interprets results. The Execution Agent inspects local sources, manages environments, implements authorized changes, runs authorized experiments and tests, and reports the evidence. The Project Maintainer approves decisions, transfers prompts and reports, and authorizes modifications. Use these role identifiers in new project documentation, prompts, reports and reviews.
 
-For each phase: browser designs prompt → Project Maintainer approves and sends it → editor executes only authorized scope → editor publishes authorized changes and reports evidence → browser reviews GitHub and report → Project Maintainer approves progression or corrective work. Never advance automatically. Report blockers, deviations, exact commands, paths, commit SHAs, artifact hashes where applicable, and PASS/FAIL/UNVERIFIED acceptance checks. Separate verified observations from hypotheses and recommendations.
+For each phase, the Scientific and Technical Reviewer designs the prompt and the Project Maintainer authorizes it. The Execution Agent performs and publishes the authorized work. The Scientific and Technical Reviewer reviews GitHub and the report, and the Project Maintainer approves progression or corrective work. Never advance automatically. Report blockers, deviations, exact commands, paths, commit SHAs, artifact hashes where applicable, and PASS/FAIL/UNVERIFIED acceptance checks. Separate verified observations from hypotheses and recommendations.
 
 Protect existing main branches, manuscript branches, pending PRs, frozen benchmark artifacts, checkpoints, private archives and May--Sershen/Cook--Antotate case studies. No destructive Git operations, dependency changes, downloads, expensive inference, commits, pushes or upstream changes without phase-specific authorization. Do not disclose secrets or bypass permissions. Use isolated environments and pinned versions. Do not change denominators, reference labels, frozen configurations or statistical thresholds without approval.
 
@@ -27,10 +27,22 @@ The public companion repository already exists. Every authorized write-enabled p
 - Use a dedicated phase or feature branch in the designated companion repository (`janisshin/AAAIM-PathwayAnnotator`). Do not push to protected AAAIM or PathwayAnnotator repositories, or directly to companion main unless specifically authorized.
 - Review the diff, stage only scoped files, run required tests and create descriptive commits. Publish code, tests, configurations, documentation, manifests and permitted reproducible results. Do not publish credentials, private data, restricted artifacts, large weights or caches; provide safe manifests and hashes for excluded artifacts where appropriate.
 - Push the phase branch and independently verify the remote branch HEAD equals the intended local commit SHA. Report repository URL, branch, full commit SHA, commit and comparison URLs, changed files, test results, artifact locations and any unpublished changes. Open a PR only when authorized; do not merge without approval.
-- Browser ChatGPT reviews the actual GitHub commit and available artifacts, not just the editor report. Project Maintainer approves the phase after review. If GitHub access, push, remote verification or artifact publication fails, report the blocker and stop at the review gate; do not claim publication or acceptance. If no changes were needed, report the verified existing SHA and explain why no commit was created.
-- Browser ChatGPT verified repository access and opened the exact Phase 0A.1 documentation commit and expected files on 2026-12-30. Continue to independently review the exact published commit for each authorized phase. See the [Phase 0A.1 review](reviews/phase_0a_1_review.md).
+- The Scientific and Technical Reviewer independently reviews the actual GitHub commit, available artifacts and execution report. The Project Maintainer approves the phase after review. If GitHub access, push, remote verification or artifact publication fails, report the blocker and stop at the review gate; do not claim publication or acceptance. If no changes were needed, report the verified existing SHA and explain why no commit was created.
+- The Scientific and Technical Reviewer verified repository and commit-level access and opened the expected files. Continue to independently review the exact published commit for each authorized phase. See the [Phase 0A.1 review](reviews/phase_0a_1_review.md) and [Phase 0B review](reviews/phase_0b_review.md).
 
 - Maintain authorized execution prompts in [docs/prompts](prompts/) and detailed execution reports in [docs/reports](reports/) as version-controlled Markdown. Update [project status](PROJECT_STATUS.md) and the [decision log](DECISIONS.md) with each authorized publication. A read-only phase may publish through a separately authorized documentation task.
+
+### 2.2 Codex usage conservation
+
+All subsequent phases must conserve Codex usage while preserving scientific validity, reproducibility, statistical rigor, data integrity and essential software testing. [Approved decision D012](DECISIONS.md#d012-conserve-codex-usage)
+
+- Perform investigations only when they materially inform a scientific or engineering decision.
+- Reuse verified evidence and inspect the relevant source files and functions.
+- Run only the experiments needed for the current question. Begin with the smallest scientifically meaningful experiment and scale only when required.
+- Prefer one substantive phase report and verify results rigorously without redundant checks.
+- Defer nonessential investigations until the decision requires them. Stop investigating when sufficient evidence supports the next decision.
+
+For any proposed substantial additional investigation, the Execution Agent must explain its expected value and obtain Project Maintainer approval before proceeding.
 
 ## 3. Consolidated roadmap
 
@@ -136,7 +148,7 @@ Prefer a separately versioned AAAIM companion repository; evaluate optional AAAI
 
 ## 7. Current state and next action
 
-Phase 0A was accepted for documentation and workspace planning, with outstanding verification items. Phase 0A.1 was published and independently accepted on 2026-12-30. Project Maintainer authorized Phase 0B through its [execution prompt](prompts/phase_0b.md). The [Phase 0B source audit](reports/phase_0b_report.md) awaits independent review. Phase 0C and subsequent phases require separate authorization. The separately approved execution prompt controls immediate scope. If the roadmap and prompt conflict, stop and request clarification. See [project status](PROJECT_STATUS.md), [decisions](DECISIONS.md), and the [development workflow](WORKFLOW.md).
+Phase 0A was accepted for documentation and workspace planning, with outstanding verification items. Phases 0A.1 and 0B were published and independently accepted. The [Phase 0C benchmark audit](reports/phase_0c_report.md) awaits independent review. Phase 0D and subsequent phases require separate authorization. The separately approved execution prompt controls immediate scope. If the roadmap and prompt conflict, stop and request clarification. See [project status](PROJECT_STATUS.md), [decisions](DECISIONS.md), and the [development workflow](WORKFLOW.md).
 
 ## 8. Open decisions and limitations
 
@@ -150,3 +162,4 @@ This is a planning document, not a source-verified implementation specification.
 - v0.3: added mandatory scoped commits, pushes, remote SHA verification and independent GitHub review for authorized write-enabled phases; Phase 0A remains read-only.
 - v0.4: recorded the existing public companion repository, approval of Option B, repository-level browser access and the pending commit-level review, persistent phase prompts and reports, and qualified Phase 0A acceptance. Preserved the comparative methodology and phase gates.
 - v0.5 (2026-12-30): recorded independent Phase 0A.1 acceptance and successful commit-level GitHub access, Phase 0B authorization and audit review status, and the continued authorization gate for subsequent phases.
+- v0.6 (2026-12-30): recorded Phase 0B acceptance and Phase 0C review status, adopted neutral role identifiers, and established project-wide Codex usage conservation. The product objective, scientific methodology, phase definitions and decision gates are unchanged.
