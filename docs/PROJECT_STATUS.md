@@ -1,10 +1,12 @@
 # Project status
 
-The extension under development uses **AAAIM as its sole computational annotation engine**. It adapts PathwayAnnotator’s graphical model presentation and review, acceptance, rejection and editing workflows. Standalone AAAIM remains independent. [Roadmap v1.1](ROADMAP.md) · [Approved D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) · [Companion repository](https://github.com/janisshin/AAAIM-PathwayAnnotator)
+The extension under development uses **AAAIM as its sole computational annotation engine**. It adapts PathwayAnnotator’s graphical model presentation and review, acceptance, rejection and editing workflows. Standalone AAAIM remains independent. [Roadmap v1.2](ROADMAP.md) · [Approved D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) · [Approved D014](DECISIONS.md#d014-gui-integration-architecture) · [Companion repository](https://github.com/janisshin/AAAIM-PathwayAnnotator)
 
 ## Current phase
 
-**Phase 1 — Targeted GUI integration design is complete and awaiting independent review and Gate 1 approval.** The architecture remains proposed. Phase 2 and implementation remain unauthorized. The Scientific and Technical Reviewer accepted Phase 0R. [Phase 0R review](reviews/phase_0r_review.md) · [Phase 1 prompt](prompts/phase_1.md) · [Phase 1 report](reports/phase_1_report.md) · [Gate 1](ROADMAP.md#phase-1--targeted-gui-integration-design)
+**Phase 1 is accepted and Gate 1 is approved.** D014 records the GUI integration architecture. **Phase 2 — AAAIM annotation interchange contract is complete and awaiting independent review and Gate 2 approval.** Phase 3 remains unauthorized. [Phase 1 review](reviews/phase_1_review.md) · [Phase 2 prompt](prompts/phase_2.md) · [Interchange contract](interchange_contract.md) · [Phase 2 report](reports/phase_2_report.md) · [Gate 2](ROADMAP.md#phase-2--aaaim-annotation-interchange-contract)
+
+Runtime compatibility, frontend extraction and SBML round-trip fidelity remain unverified.
 
 ## Historical foundation
 
@@ -18,9 +20,10 @@ The extension under development uses **AAAIM as its sole computational annotatio
 | Phase 0E — Consolidated comparative assessment | The Scientific and Technical Reviewer completed the assessment in conversation. No Phase 0E report was published to GitHub. Comparative recommendations are superseded; the revised roadmap carries forward relevant integration conclusions. |
 | Phase 0F — Comparative protocol approval | Cancelled and replaced by the integration design and gates in Roadmap v1.0. |
 | Phase 0R — Scope revision | Independently accepted without corrective work. [Review](reviews/phase_0r_review.md) |
+| Phase 1 — Targeted GUI integration design | Independently accepted without corrective work. Gate 1 approved. [Review](reviews/phase_1_review.md) · [Report](reports/phase_1_report.md) |
 
 The former competitive benchmark, engine selection and hybrid workstream is superseded. Earlier reports, prompts, reviews, commits and branches remain historical evidence. [Prior roadmap](https://github.com/janisshin/AAAIM-PathwayAnnotator/blob/82ce6ce0228ba109251db21d6a23844ed92ef941/docs/ROADMAP.md)
 
 ## Open integration decisions
 
-Phase 1 proposes adapting selected PathwayAnnotator Rust/WASM views, replacing the pack-dependent session with a local Python service, and using a Python-owned model for explicit, guarded annotation export. Gate 1 will review these boundaries, the proposed source pins and the saved-output prototype scope. Detailed interchange, dependency checks and export validation are assigned to later phases under [D012](DECISIONS.md#d012-conserve-codex-usage). [Architecture report](reports/phase_1_report.md)
+D014 approves selective PathwayAnnotator view reuse, a local Python service boundary, Python model ownership and saved-output review before live inference. Phase 2 implements interchange contract 1.0 and a saved-output adapter. Final web framework, packaging, SBML writing, frontend extraction and live AAAIM jobs remain later authorized work. [D014](DECISIONS.md#d014-gui-integration-architecture) · [Phase 2 report](reports/phase_2_report.md)

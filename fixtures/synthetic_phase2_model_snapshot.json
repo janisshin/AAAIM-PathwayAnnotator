@@ -1,0 +1,116 @@
+{
+  "synthetic": true,
+  "label": "SYNTHETIC Phase 2 companion model snapshot. Not an AAAIM output.",
+  "model_id": "synthetic_phase2",
+  "model_revision": "sha256:synthetic-phase2-fixture-v1",
+  "compartments": [
+    {"sid": "c", "name": "cytosol"}
+  ],
+  "species": [
+    {
+      "sid": "GLC",
+      "name": "synthetic glucose",
+      "compartment": "c",
+      "entity_classification": "chemical",
+      "existing_annotations": [
+        {
+          "term": "CHEBI:17234",
+          "namespace": "CHEBI",
+          "accession": "17234",
+          "resource_uri": "https://identifiers.org/CHEBI:17234",
+          "qualifier": "is",
+          "origin": "existing_model",
+          "scope": "whole_entity"
+        }
+      ]
+    },
+    {
+      "sid": "LAC",
+      "name": "synthetic lactate",
+      "compartment": "c",
+      "entity_classification": "chemical",
+      "existing_annotations": [
+        {
+          "term": "CHEBI:24996",
+          "namespace": "CHEBI",
+          "accession": "24996",
+          "resource_uri": "https://identifiers.org/CHEBI:24996",
+          "qualifier": "is",
+          "origin": "existing_model",
+          "scope": "whole_entity"
+        }
+      ]
+    },
+    {
+      "sid": "TP53",
+      "name": "synthetic TP53 gene",
+      "compartment": "c",
+      "entity_classification": "gene"
+    },
+    {
+      "sid": "P53",
+      "name": "synthetic p53 protein",
+      "compartment": "c",
+      "entity_classification": "protein"
+    },
+    {
+      "sid": "CPLX",
+      "name": "synthetic heterodimer",
+      "compartment": "c",
+      "entity_classification": "complex"
+    },
+    {
+      "sid": "UNK",
+      "name": "synthetic unmatched species",
+      "compartment": "c"
+    },
+    {
+      "sid": "AMBIG",
+      "name": "synthetic unresolved species",
+      "compartment": "c",
+      "entity_classification": "chemical"
+    }
+  ],
+  "reactions": [
+    {
+      "sid": "R_HEX",
+      "name": "synthetic hexokinase",
+      "reversible": false,
+      "participants": {
+        "reactants": [{"sid": "GLC", "stoichiometry": 1}],
+        "products": [{"sid": "LAC", "stoichiometry": 1}],
+        "modifiers": []
+      }
+    },
+    {
+      "sid": "R_UNK",
+      "name": "synthetic ambiguous reaction",
+      "reversible": true,
+      "participants": {
+        "reactants": [{"sid": "LAC", "stoichiometry": 1}],
+        "products": [{"sid": "GLC", "stoichiometry": 1}],
+        "modifiers": []
+      }
+    },
+    {
+      "sid": "R_EX",
+      "name": "synthetic exchange",
+      "reversible": true,
+      "participants": {
+        "reactants": [{"sid": "GLC", "stoichiometry": 1}],
+        "products": [],
+        "modifiers": []
+      }
+    },
+    {
+      "sid": "R_FAIL",
+      "name": "synthetic failed reaction",
+      "reversible": false,
+      "participants": {
+        "reactants": [{"sid": "P53", "stoichiometry": 1}],
+        "products": [{"sid": "UNK", "stoichiometry": 1}],
+        "modifiers": []
+      }
+    }
+  ]
+}

@@ -30,6 +30,28 @@ Preserve standalone AAAIM and its capabilities for chemical, protein, gene, comp
 
 The Project Maintainer has selected AAAIM and considers comparative engine performance unnecessary as a prerequisite for this product. Competitive benchmarking and engine selection, shared comparative evaluation, and hybrid annotation development are superseded. Phase 0C documented development-set exposure and unresolved provenance limits in PathwayAnnotator’s historical benchmark. Those findings limit interpretation of its reported performance. They leave relative engine quality and the feasibility of a scientifically valid future comparison open. Reopening the comparative or hybrid scope requires a new explicit decision from the Project Maintainer. [Phase 0R authorization](prompts/phase_0r.md#4-record-the-revised-project-direction) · [Historical benchmark findings](reports/phase_0c_report.md) · [Roadmap v1.0](ROADMAP.md)
 
+## D014 GUI integration architecture
+
+**Approved by the Project Maintainer** after independent Phase 1 acceptance and Gate 1 recommendation. [Phase 1 review](reviews/phase_1_review.md) · [Phase 1 report](reports/phase_1_report.md)
+
+1. Selectively reuse PathwayAnnotator’s Rust/Leptos/WASM presentation and curation components.
+2. Replace its native engine- and pack-dependent session boundary.
+3. Use a same-origin local Python service for eventual frontend communication.
+4. Keep AAAIM as an independently managed annotation dependency.
+5. Give Python ownership of the original biological model and review decisions.
+6. Preserve the original SBML bytes.
+7. Keep engine recommendations separate from user-approved annotation changes.
+8. Use guarded export to a new file.
+9. Develop the saved-output review workflow before live inference.
+10. Use the Phase 1 source pins as provisional implementation baselines.
+
+Source pins:
+
+- PathwayAnnotator: `f3c4448ec78f5bad22b734b076f4e37ab62bd8bd`
+- AAAIM: `fdbd0ab5d23809bb59b7e0cb4b0e77323a4eec2f`
+
+The architecture is approved. Runtime feasibility remains subject to implementation testing. No final web framework, packaging mechanism or SBML writer implementation has been approved. D012 and D013 remain in force. AAAIM remains the sole computational annotation engine.
+
 ## Open decisions
 
-GUI component reuse, the integration architecture and boundaries, exact source pins and workspace paths, standalone-compatible packaging, licensing, attribution and redistribution remain open. The Project Maintainer reported PathwayAnnotator adaptation permission. Official upstream endorsement remains unverified. [Licensing inventory](audits/pathwayannotator_licensing_inventory.md)
+Exact workspace paths, standalone-compatible packaging, licensing, attribution and redistribution remain open. The Project Maintainer reported PathwayAnnotator adaptation permission. Official upstream endorsement remains unverified. Runtime GUI compatibility, frontend extraction and SBML round-trip fidelity remain unverified. [Licensing inventory](audits/pathwayannotator_licensing_inventory.md) · [D014](#d014-gui-integration-architecture)

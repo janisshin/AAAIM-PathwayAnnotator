@@ -1,0 +1,5 @@
+id,display_name,annotation,database,type,qualifier,update_annotation,status,biological_abstain,error,request_sha256,exclusion_reason,match_score,reasoning_summary
+R_FAIL,synthetic failed reaction,,kegg,reaction,is,ignore,provider_error,,Synthetic provider failure.,,,,
+R_HEX,synthetic hexokinase,KEGG:R00299,kegg,reaction,is,ignore,selected,false,,,,0.71,Synthetic selection from supplied evidence.
+R_EX,synthetic exchange,,kegg,reaction,is,ignore,exchange_skipped,,,,Empty reactant or product side or matching biomass metadata.,,
+R_UNK,synthetic ambiguous reaction,,kegg,reaction,is,ignore,abstained,true,,,,0.22,Synthetic abstention because evidence cannot distinguish candidates.

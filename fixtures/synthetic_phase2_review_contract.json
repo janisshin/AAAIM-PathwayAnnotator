@@ -1,0 +1,82 @@
+{
+  "synthetic": true,
+  "label": "SYNTHETIC contract-level review examples. Not AAAIM engine output.",
+  "decisions": [
+    {
+      "decision_id": "rev-accept-glc",
+      "proposal_id": "GLC:species:whole_entity:entity:CHEBI:17234:1",
+      "element": {
+        "model_id": "synthetic_phase2",
+        "model_revision": "sha256:synthetic-phase2-fixture-v1",
+        "element_kind": "species",
+        "sid": "GLC"
+      },
+      "model_revision": "sha256:synthetic-phase2-fixture-v1",
+      "state": "accepted",
+      "origin": "user_review",
+      "proposed_change": {
+        "operation": "add",
+        "annotations": [
+          {
+            "term": "CHEBI:4167",
+            "namespace": "CHEBI",
+            "accession": "4167",
+            "qualifier": "is",
+            "scope": "whole_entity"
+          }
+        ]
+      }
+    },
+    {
+      "decision_id": "rev-reject-lac",
+      "proposal_id": "LAC:existing",
+      "element": {
+        "model_id": "synthetic_phase2",
+        "model_revision": "sha256:synthetic-phase2-fixture-v1",
+        "element_kind": "species",
+        "sid": "LAC"
+      },
+      "model_revision": "sha256:synthetic-phase2-fixture-v1",
+      "state": "rejected",
+      "origin": "user_review"
+    },
+    {
+      "decision_id": "rev-edit-p53",
+      "proposal_id": "P53:species:whole_entity:entity:UNIPROT:P04637:1",
+      "element": {
+        "model_id": "synthetic_phase2",
+        "model_revision": "sha256:synthetic-phase2-fixture-v1",
+        "element_kind": "species",
+        "sid": "P53"
+      },
+      "model_revision": "sha256:synthetic-phase2-fixture-v1",
+      "state": "manually_edited",
+      "origin": "user_manual_edit",
+      "proposed_change": {
+        "operation": "replace",
+        "annotations": [
+          {
+            "term": "UNIPROT:SYNTHP53",
+            "namespace": "UNIPROT",
+            "accession": "SYNTHP53",
+            "qualifier": "is",
+            "scope": "whole_entity"
+          }
+        ]
+      }
+    },
+    {
+      "decision_id": "rev-stale-glc",
+      "proposal_id": "GLC:species:whole_entity:entity:CHEBI:17234:1",
+      "element": {
+        "model_id": "synthetic_phase2",
+        "model_revision": "sha256:stale-revision",
+        "element_kind": "species",
+        "sid": "GLC"
+      },
+      "model_revision": "sha256:stale-revision",
+      "state": "accepted",
+      "origin": "user_review"
+    }
+  ]
+}

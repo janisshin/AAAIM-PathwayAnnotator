@@ -1,0 +1,87 @@
+# AAAIM annotation interchange contract
+
+**Version 1.0 · Phase 2**
+
+This specification defines the JSON document used to carry AAAIM saved-output results into the future PathwayAnnotator-derived review workflow. AAAIM remains the sole computational annotation engine. The contract is independent of PathwayAnnotator’s native engine, knowledge pack, Rust/WASM build and live inference. [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) · [D014](DECISIONS.md#d014-gui-integration-architecture) · [Phase 2 report](reports/phase_2_report.md)
+
+## Contract version
+
+Documents must set `contract_version` to `1.0`. Unknown versions are rejected.
+
+## Required document fields
+
+| Field | Semantics |
+| --- | --- |
+| `contract_version` | Interchange version, currently `1.0`. |
+| `model_id` | Model or session identifier. |
+| `model_revision` | Model revision or input fingerprint. Review decisions bind to this value. |
+| `run_id` | Annotation run identifier. |
+| `elements` | Model elements keyed by stable identity, not list position. |
+
+Optional document fields: `configuration`, `provenance`, `review_decisions`.
+
+## Identity and revision rules
+
+Each element identity contains `model_id`, `model_revision`, `element_kind` (`species`, `reaction` or `compartment`) and SBML `sid`. List positions and PathwayAnnotator pack-local identifiers are not biological model identity.
+
+A review decision must name the same `model_id` and `model_revision` as the document and the referenced element. A stale or mismatched revision is rejected. Callers may instead record the decision with `revision_status` set to `stale`.
+
+## Biological model elements
+
+Species and reactions may include `display_name`, `compartment_sid` and, for reactions, `reversible` and `participants` with stoichiometry. Species may include `entity_classification`: `chemical`, `protein`, `gene`, `complex` or `unknown`. Missing or unavailable classifications are omitted. The adapter does not parse SBML and does not build a second biological model representation. Presentation structure is supplied as a companion snapshot keyed by SId.
+
+## Existing annotations
+
+`existing_annotations` are stored separately from AAAIM recommendations. Each annotation may include `term`, `namespace`, `accession`, `resource_uri`, `qualifier`, `label`, `origin`, `scope` (`whole_entity` or `component`) and optional component fields. A species may have zero, one or many existing annotations.
+
+## AAAIM annotation results
+
+`engine_result` records:
+
+- `status` and, where supplied, the original AAAIM `source_status` or species `source_statuses`.
+- `recommendations`: selected identity groups.
+- `alternatives`: other candidate identity groups or reaction retrieval candidates.
+- optional `evidence`, `comments`, `identity_statuses`, `unmatched`, `error`, `exclusion_reason` and `provenance`.
+
+A recommendation or alternative is an identity group, not a flattened list of accessions. Groups may contain multiple annotation rows that share one AAAIM `identity` and `identity_rank`. Complex component rows keep `scope=component`, `component_id`, `component_name` and `component_type`. Component annotations are not promoted to whole-entity identity assertions.
+
+Species `match_score` is stored as `retrieval_score` with `score_kind=retrieval` and `calibrated_probability=false`. Reaction evidence `fused_score` is likewise a retrieval score. Grounded reaction `match_score` is stored as `provider_confidence` with `confidence_kind=provider` and is not treated as a calibrated probability. Missing scores remain absent.
+
+The adapter does not invent candidates, evidence, confidence, qualifiers or provenance.
+
+## Annotation status
+
+| Contract status | Typical source |
+| --- | --- |
+| `recommendation_available` | Species rows with predicted annotations that are not identity-unresolved; reaction `selected`. |
+| `abstention` | Species `identity_status=unresolved`; reaction `abstained`. |
+| `no_candidate` | Species rows with empty `annotation`. |
+| `structural_exclusion` | Reaction `exchange_skipped`. |
+| `unsupported` | Unmapped source status. |
+| `technical_failure` | Grounded reaction input, resource, provider or schema failures. |
+| `unavailable` | No rows supplied, or reaction `planned` dry-run rows. |
+
+Where the species table does not distinguish no-candidate from other empty outcomes, the contract uses `no_candidate` and preserves the source fields rather than assigning a more specific reason.
+
+## Review decisions
+
+`review_decisions` are separate from engine results. States: `unreviewed`, `accepted`, `rejected`, `manually_edited`. A decision records `decision_id`, `proposal_id`, element identity, `model_revision` and optional `proposed_change` with operation `add`, `remove` or `replace`.
+
+Recording a decision copies the document and leaves `engine_result` unchanged. Rejection does not imply removal of an existing annotation. Acceptance does not imply removal of unrelated annotations. Manual edits remain distinguishable through `origin=user_manual_edit`. This phase does not implement a persistent review database.
+
+## Source-output mapping
+
+Pinned AAAIM revision: `fdbd0ab5d23809bb59b7e0cb4b0e77323a4eec2f`.
+
+Species saved rows / `species_recommendations_df` columns used when present: `id`, `type`, `display_name`, `component_id`, `component_name`, `component_type`, `annotation`, `annotation_label`, `identity`, `identity_rank`, `retrieval_identity_rank`, `candidate_rank`, `tax_id`, `match_score`, `status`, `update_annotation`, `qualifier`, `comment`, `identity_status`, `identity_reason`, `qualifier_status`. Rows with `id=Reason:` are ignored. `status` values `original only` and `original and predicted` contribute existing annotations. `update_annotation` is retained as a source suggestion, not GUI approval.
+
+Grounded reaction CSV columns used when present: `id`, `display_name`, `annotation`, `qualifier`, `status`, `biological_abstain`, `error`, `exclusion_reason`, `match_score`, `reasoning_summary`. Evidence JSONL contributes display-ready retrieval fields (`evidence_id`, `kegg_id`, ranks, `fused_score`, names and related catalog fields). Provider payloads, raw responses and private logs are omitted.
+
+## Known limitations
+
+- The adapter translates saved dictionaries/CSV/JSONL. It does not execute AAAIM or parse SBML.
+- Species outputs do not expose the grounded reaction failure taxonomy. Empty species rows remain `no_candidate`.
+- Empty species rows may contain placeholder `match_score=0.0`; that placeholder is not treated as a candidate score.
+- Not every qualifier or component combination has been exercised beyond the synthetic fixtures.
+- Rule-based reaction tables, live `AnnotationResult` objects and SBML writers are outside this contract implementation.
+- Runtime GUI compatibility, live integration and SBML export fidelity are unverified.
