@@ -1,7 +1,7 @@
 # AAAIM--PathwayAnnotator Expansion: Master Roadmap
 
-**Version:** 0.4 --- Approved companion workspace and phase documentation, 2026-12-30\
-**Status:** Phase 0A accepted for documentation and workspace planning, with outstanding verification items. Phase 0A.1 publication is subject to independent commit-level review.\
+**Version:** 0.5 --- Independent documentation review and PathwayAnnotator source audit, 2026-12-30\
+**Status:** Phase 0A accepted for documentation and workspace planning, with outstanding verification items. Phase 0A.1 independently accepted. Phase 0B was authorized and its source audit awaits independent review.\
 **Authority:** Cameron approves phase transitions and repository changes. This document provides context, not blanket execution authorization.
 
 ## 1. Purpose and scope
@@ -28,7 +28,7 @@ The public companion repository already exists. Every authorized write-enabled p
 - Review the diff, stage only scoped files, run required tests and create descriptive commits. Publish code, tests, configurations, documentation, manifests and permitted reproducible results. Do not publish credentials, private data, restricted artifacts, large weights or caches; provide safe manifests and hashes for excluded artifacts where appropriate.
 - Push the phase branch and independently verify the remote branch HEAD equals the intended local commit SHA. Report repository URL, branch, full commit SHA, commit and comparison URLs, changed files, test results, artifact locations and any unpublished changes. Open a PR only when authorized; do not merge without approval.
 - Browser ChatGPT reviews the actual GitHub commit and available artifacts, not just the editor report. Cameron approves the phase after review. If GitHub access, push, remote verification or artifact publication fails, report the blocker and stop at the review gate; do not claim publication or acceptance. If no changes were needed, report the verified existing SHA and explain why no commit was created.
-- Browser ChatGPT has verified repository-level access to the public companion repository. After Phase 0A.1 publication, independently open the published commit and inspect its files before relying on commit-level review.
+- Browser ChatGPT verified repository access and opened the exact Phase 0A.1 documentation commit and expected files on 2026-12-30. Continue to independently review the exact published commit for each authorized phase. See the [Phase 0A.1 review](reviews/phase_0a_1_review.md).
 
 - Maintain authorized execution prompts in [docs/prompts](prompts/) and detailed execution reports in [docs/reports](reports/) as version-controlled Markdown. Update [project status](PROJECT_STATUS.md) and the [decision log](DECISIONS.md) with each authorized publication. A read-only phase may publish through a separately authorized documentation task.
 
@@ -136,7 +136,7 @@ Prefer a separately versioned AAAIM companion repository; evaluate optional AAAI
 
 ## 7. Current state and next action
 
-Phase 0A was accepted for documentation and workspace planning, with outstanding verification items. Phase 0A.1 establishes and publishes the project documentation and awaits independent review. Phases 0B--0F and 1--11 remain pending. The separately approved execution prompt controls immediate scope. If the roadmap and prompt conflict, stop and request clarification. See [project status](PROJECT_STATUS.md), [decisions](DECISIONS.md), and the [development workflow](WORKFLOW.md).
+Phase 0A was accepted for documentation and workspace planning, with outstanding verification items. Phase 0A.1 was published and independently accepted on 2026-12-30. Cameron authorized Phase 0B through its [execution prompt](prompts/phase_0b.md). The [Phase 0B source audit](reports/phase_0b_report.md) awaits independent review. Phase 0C and subsequent phases require separate authorization. The separately approved execution prompt controls immediate scope. If the roadmap and prompt conflict, stop and request clarification. See [project status](PROJECT_STATUS.md), [decisions](DECISIONS.md), and the [development workflow](WORKFLOW.md).
 
 ## 8. Open decisions and limitations
 
@@ -149,3 +149,4 @@ This is a planning document, not a source-verified implementation specification.
 
 - v0.3: added mandatory scoped commits, pushes, remote SHA verification and independent GitHub review for authorized write-enabled phases; Phase 0A remains read-only.
 - v0.4: recorded the existing public companion repository, approval of Option B, repository-level browser access and the pending commit-level review, persistent phase prompts and reports, and qualified Phase 0A acceptance. Preserved the comparative methodology and phase gates.
+- v0.5 (2026-12-30): recorded independent Phase 0A.1 acceptance and successful commit-level GitHub access, Phase 0B authorization and audit review status, and the continued authorization gate for subsequent phases.

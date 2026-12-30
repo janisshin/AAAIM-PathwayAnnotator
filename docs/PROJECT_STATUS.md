@@ -2,18 +2,19 @@
 
 The project is an optional AAAIM extension incorporating PathwayAnnotator’s GUI. Comparative evaluation determines supported annotation engines and defaults. Hybrid development depends on empirical findings. The designated development repository is public. [GitHub repository](https://github.com/janisshin/AAAIM-PathwayAnnotator)
 
-[Roadmap v0.4](ROADMAP.md) · [Approved decisions](DECISIONS.md) · [Development workflow](WORKFLOW.md)
+[Roadmap v0.5](ROADMAP.md) · [Approved decisions](DECISIONS.md) · [Development workflow](WORKFLOW.md)
 
 ## Current work
 
 | Workstream and phase | Status | Records |
 | --- | --- | --- |
 | Workstream A, Phase 0A repository and workspace inventory | **Accepted for documentation and workspace planning, with outstanding verification items.** | [Prompt](prompts/phase_0a.md), [report](reports/phase_0a_report.md) |
-| Workstream A, Phase 0A.1 documentation initialization | **Awaiting independent review after publication.** Browser ChatGPT has verified repository-level access. Commit-level review is pending. | [Prompt](prompts/phase_0a_1.md), [report](reports/phase_0a_1_report.md) |
-| Workstream A, Phases 0B–0F and 1–5 | Pending separate authorization | [Workstream A roadmap](ROADMAP.md) |
+| Workstream A, Phase 0A.1 documentation initialization | **Completed, published and independently accepted on 2026-12-30.** The browser verified the remote branch SHA, exact commit and document contents. | [Prompt](prompts/phase_0a_1.md), [report](reports/phase_0a_1_report.md), [independent review](reviews/phase_0a_1_review.md) |
+| Workstream A, Phase 0B PathwayAnnotator source audit | **Awaiting independent review.** Cameron authorized execution through the Phase 0B prompt. | [Prompt](prompts/phase_0b.md), [report](reports/phase_0b_report.md), [source map](audits/pathwayannotator_source_map.md), [capability matrix](audits/pathwayannotator_capability_matrix.md), [licensing inventory](audits/pathwayannotator_licensing_inventory.md) |
+| Workstream A, Phases 0C–0F and 1–5 | Pending separate authorization | [Workstream A roadmap](ROADMAP.md) |
 | Workstreams B and C, Phases 6–11 | Pending the relevant scientific and integration gates | [Master roadmap](ROADMAP.md) |
 
-Current authorization covers documentation initialization and publication on `phase/0a-documentation`. The next proposed phase is **0B**, a PathwayAnnotator source audit. **Phase 0B is not authorized.** Every subsequent phase requires explicit authorization.
+The reviewed Phase 0A.1 commit is [a160fd52f3067bf56bca78e93d14846746e08109](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/a160fd52f3067bf56bca78e93d14846746e08109). Current authorization covers the static Phase 0B audit and publication on `phase/0b-pathwayannotator-audit`. The next proposed phase is **0C**, the PathwayAnnotator benchmark and knowledge-base exposure audit. **Phase 0C and subsequent phases are unauthorized.** Cameron must explicitly authorize further execution after independent review.
 
 ## Outstanding verification
 

@@ -8,3 +8,5 @@ An optional AAAIM extension under development that will incorporate PathwayAnnot
 - [Development workflow](docs/WORKFLOW.md)
 - [Phase 0A inventory report](docs/reports/phase_0a_report.md)
 - [Phase 0A.1 documentation report](docs/reports/phase_0a_1_report.md)
+- [Phase 0A.1 independent review](docs/reviews/phase_0a_1_review.md)
+- [Phase 0B PathwayAnnotator source audit](docs/reports/phase_0b_report.md)
