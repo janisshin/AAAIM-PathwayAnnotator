@@ -7,7 +7,7 @@
 
 use leptos::prelude::*;
 use serde_json::{json, Value};
-use wasm_bindgen::JsCast;
+use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::{spawn_local, JsFuture};
 use web_sys::{Headers, Request, RequestInit, Response};
 
@@ -30,6 +30,7 @@ enum Filter {
     Review,
     Identified,
     Nothing,
+    NotRun,
 }
 
 #[derive(Clone, Copy)]
@@ -45,6 +46,7 @@ struct Ctx {
     help: RwSignal<bool>,
     about: RwSignal<bool>,
     loading: RwSignal<bool>,
+    importing: RwSignal<bool>,
 }
 
 #[component]
@@ -61,12 +63,13 @@ fn App() -> impl IntoView {
         help: RwSignal::new(false),
         about: RwSignal::new(false),
         loading: RwSignal::new(true),
+        importing: RwSignal::new(false),
     };
     provide_context(ctx);
 
     Effect::new(move |_| {
         spawn_local(async move {
-            match fetch_json("GET", "/api/contract", None).await {
+            match fetch_json("GET", "/api/contract", None, None).await {
                 Ok(value) => {
                     ctx.document.set(Some(value));
                     ctx.error.set(None);
@@ -82,10 +85,29 @@ fn App() -> impl IntoView {
             <h1>"PathwayAnnotator"</h1>
             <span class="file">
                 {move || {
-                    ctx.document.get().map(|doc| text(&doc, "model_id")).unwrap_or_else(|| "AAAIM saved-output review".into())
+                    ctx.document.get().map(|doc| {
+                        doc.get("display_name").and_then(Value::as_str).map(str::to_owned)
+                            .unwrap_or_else(|| text(&doc, "model_id"))
+                    }).unwrap_or_else(|| "AAAIM saved-output review".into())
                 }}
             </span>
             <span class="actions">
+                <label class="open-model">
+                    "Open model"
+                    <input
+                        type="file"
+                        accept=".xml,.sbml,application/xml"
+                        aria-label="Open model"
+                        disabled=move || ctx.document.get().is_none() || ctx.importing.get()
+                        on:change=move |event| {
+                            let input = event_target::<web_sys::HtmlInputElement>(&event);
+                            if let Some(file) = input.files().and_then(|files| files.get(0)) {
+                                open_model(file, ctx);
+                            }
+                            input.set_value("");
+                        }
+                    />
+                </label>
                 <button
                     class="link"
                     title="How to use the annotator"
@@ -105,17 +127,25 @@ fn App() -> impl IntoView {
             </span>
         </header>
         <main>
-            <p class="notice">
-                "This prototype displays synthetic saved AAAIM interchange results. "
-                "It does not run AAAIM or PathwayAnnotator inference, and it does not "
-                "apply or export SBML annotations."
-            </p>
+            <p class="notice">{move || {
+                if ctx.document.with(|doc| doc.as_ref().is_some_and(imported_model)) {
+                    "Local SBML model · Read-only · AAAIM annotation not run"
+                } else {
+                    "Synthetic saved AAAIM results · Review decisions only"
+                }
+            }}</p>
+            {move || ctx.document.get().and_then(|doc| doc.get("import_notices").cloned())
+                .and_then(|notices| notices.as_array().cloned())
+                .unwrap_or_default().into_iter().filter_map(|notice| notice.as_str().map(str::to_owned))
+                .map(|notice| view! { <p class="notice">{notice}</p> }).collect_view()}
             <Show when=move || ctx.loading.get()>
                 <p class="loading">"Loading saved interchange results…"</p>
             </Show>
             {move || ctx.error.get().map(|err| view! { <p class="error">{err}</p> })}
             <Show when=move || ctx.document.get().is_some()>
-                <Intro/>
+                <Show when=move || ctx.document.with(|doc| !doc.as_ref().is_some_and(imported_model))>
+                    <Intro/>
+                </Show>
                 <Overview/>
                 <Tabs/>
                 <ItemList/>
@@ -186,8 +216,8 @@ fn Progress(title: &'static str, kind: &'static str) -> impl IntoView {
             <div class="bar" role="img" aria-label=move || {
                 let c = counts();
                 format!(
-                    "{} identified, {} suggested, {} abstained, {} no candidate, {} excluded, {} error",
-                    c.identified, c.suggested, c.abstained, c.no_candidate, c.excluded, c.error
+                    "{} identified, {} suggested, {} abstained, {} no candidate, {} excluded, {} error, {} not run",
+                    c.identified, c.suggested, c.abstained, c.no_candidate, c.excluded, c.error, c.not_run
                 )
             }>
                 <span class="seg done" style=move || format!("width:{}%", pct(counts().identified))></span>
@@ -195,6 +225,7 @@ fn Progress(title: &'static str, kind: &'static str) -> impl IntoView {
                 <span class="seg abstained" style=move || format!("width:{}%", pct(counts().abstained))></span>
                 <span class="seg excluded" style=move || format!("width:{}%", pct(counts().excluded))></span>
                 <span class="seg error" style=move || format!("width:{}%", pct(counts().error))></span>
+                <span class="seg not-run" style=move || format!("width:{}%", pct(counts().not_run))></span>
             </div>
             <div class="legend">
                 <span><i class="dot done"></i>{move || format!("identified {}", counts().identified)}</span>
@@ -203,6 +234,9 @@ fn Progress(title: &'static str, kind: &'static str) -> impl IntoView {
                 <span><i class="dot unknown"></i>{move || format!("no candidate {}", counts().no_candidate)}</span>
                 <span><i class="dot excluded"></i>{move || format!("excluded {}", counts().excluded)}</span>
                 <span><i class="dot error"></i>{move || format!("error {}", counts().error)}</span>
+                <Show when=move || ctx.document.with(|doc| doc.as_ref().is_some_and(imported_model))>
+                    <span><i class="dot not-run"></i>{move || format!("Not run {}", counts().not_run)}</span>
+                </Show>
             </div>
         </div>
     }
@@ -247,6 +281,9 @@ fn Tabs() -> impl IntoView {
                 {filter_button(Filter::Review, "To review")}
                 {filter_button(Filter::Identified, "Identified")}
                 {filter_button(Filter::Nothing, "No suggestion")}
+                <Show when=move || ctx.document.with(|doc| doc.as_ref().is_some_and(imported_model))>
+                    {filter_button(Filter::NotRun, "Not run")}
+                </Show>
             </span>
         </nav>
     }
@@ -289,7 +326,11 @@ fn ItemList() -> impl IntoView {
         <ul class="items">
             <For
                 each=items
-                key=|item| format!("{}:{}", text(&item["identity"], "element_kind"), text(&item["identity"], "sid"))
+                key=|item| (
+                    text(&item["identity"], "model_revision"),
+                    text(&item["identity"], "element_kind"),
+                    text(&item["identity"], "sid"),
+                )
                 children=move |item| view! { <Item item=item/> }
             />
         </ul>
@@ -443,6 +484,7 @@ fn row_what(ctx: Ctx, item: &Value) -> AnyView {
             </span>
         }.into_any(),
         "no_candidate" => view! { <span class="what muted">"No candidate"</span> }.into_any(),
+        "not_run" => view! { <span class="what muted">"Not run"</span> }.into_any(),
         "excluded" => view! { <span class="what muted">"Excluded"</span> }.into_any(),
         _ => {
             let status = engine_status(current);
@@ -455,14 +497,16 @@ fn row_what(ctx: Ctx, item: &Value) -> AnyView {
 fn Equation(item: Value) -> impl IntoView {
     let ctx = expect_context::<Ctx>();
     let participants = item.get("participants").cloned().unwrap_or(json!({}));
+    let reactant_count = participants["reactants"].as_array().map_or(0, Vec::len);
+    let product_count = participants["products"].as_array().map_or(0, Vec::len);
     let reversible = item.get("reversible").and_then(Value::as_bool).unwrap_or(false);
     let reaction = text(&item["identity"], "sid");
     view! {
         <div class="equation">
             {side_chips(ctx, &reaction, &participants, "reactants", 0)}
             <span class="arrow">{if reversible { " ⇌ " } else { " → " }}</span>
-            {side_chips(ctx, &reaction, &participants, "products", 100)}
-            {modifier_chips(ctx, &reaction, &participants, 200)}
+            {side_chips(ctx, &reaction, &participants, "products", reactant_count)}
+            {modifier_chips(ctx, &reaction, &participants, reactant_count + product_count)}
         </div>
     }
 }
@@ -640,12 +684,23 @@ fn Details(kind: String, sid: String) -> impl IntoView {
                         " · SId "
                         <code>{text(&item["identity"], "sid")}</code>
                         {(!classification.is_empty()).then(|| format!(" · {classification}"))}
+                        {item.get("compartment_id").and_then(Value::as_str).map(|sid| format!(" · Compartment {sid}"))}
                     </p>
-                    {status_note(&engine_status(&item))}
-                    <AnnotationEditor item=item.clone()/>
-                    <h4>"Suggestions"</h4>
-                    {suggestions_panel(&doc, &item, ctx)}
-                    {rejected_panel(&doc, &item, ctx)}
+                    {if imported_model(&doc) {
+                        view! {
+                            <p class="muted">"AAAIM annotation not run."</p>
+                            <h4>"Existing annotations"</h4>
+                            {annotation_list(item.get("existing_annotations"), true)}
+                        }.into_any()
+                    } else {
+                        view! {
+                            {status_note(&engine_status(&item))}
+                            <AnnotationEditor item=item.clone()/>
+                            <h4>"Suggestions"</h4>
+                            {suggestions_panel(&doc, &item, ctx)}
+                            {rejected_panel(&doc, &item, ctx)}
+                        }.into_any()
+                    }}
                 }.into_any()
             })}
         </div>
@@ -803,7 +858,7 @@ fn candidate_card(doc: &Value, item: &Value, displayed: Displayed, index: usize,
                     }.into_any()
                 }}
             </div>
-            {annotation_list(group.get("annotations"))}
+            {annotation_list(group.get("annotations"), false)}
             {score_line(&group)}
             {candidate_evidence(item, &group)}
         </div>
@@ -930,6 +985,7 @@ struct Counts {
     no_candidate: usize,
     excluded: usize,
     error: usize,
+    not_run: usize,
     total: usize,
 }
 
@@ -976,6 +1032,9 @@ fn summary_category(document: &Value, element: &Value) -> &'static str {
     if element.get("existing_annotations").and_then(Value::as_array).is_some_and(|rows| !rows.is_empty()) {
         return "identified";
     }
+    if imported_model(document) {
+        return "not_run";
+    }
     let status = engine_status(element);
     let visible = display_candidates(document, element);
     match status.as_str() {
@@ -997,6 +1056,7 @@ fn summary_counts(document: &Value, kind: &str) -> Counts {
             "abstained" => counts.abstained += 1,
             "no_candidate" => counts.no_candidate += 1,
             "excluded" => counts.excluded += 1,
+            "not_run" => counts.not_run += 1,
             _ => counts.error += 1,
         }
     }
@@ -1012,7 +1072,9 @@ fn filter_keeps(document: &Value, element: &Value, filter: Filter) -> bool {
                 || (category == "abstained" && !display_candidates(document, element).is_empty())
         }
         Filter::Identified => category == "identified",
-        Filter::Nothing => category != "identified" && display_candidates(document, element).is_empty(),
+        Filter::Nothing => !matches!(category, "identified" | "not_run")
+            && display_candidates(document, element).is_empty(),
+        Filter::NotRun => category == "not_run",
     }
 }
 
@@ -1104,41 +1166,106 @@ fn submit_manual_edit(
     post_review(decision, ctx);
 }
 
-fn post_review(decision: Value, ctx: Ctx) {
+fn imported_model(document: &Value) -> bool {
+    document["session"]["mode"].as_str() == Some("imported")
+}
+
+fn apply_snapshot(ctx: Ctx, next: Value) -> bool {
+    let Some(current) = ctx.document.get_untracked() else { return false; };
+    let current_session = &current["session"];
+    let new_session = &next["session"];
+    // The server orders all mutations within one bridge lifetime, including
+    // model replacements. Review ledger lengths can shrink on replacement.
+    let newer = current_session["bridge_id"].as_str().is_some()
+        && current_session["bridge_id"] == new_session["bridge_id"]
+        && matches!(
+            (current_session["snapshot"].as_u64(), new_session["snapshot"].as_u64()),
+            (Some(old), Some(new)) if new > old
+        );
+    if !newer {
+        return false;
+    }
+    if current_session["id"] != new_session["id"] {
+        ctx.selected.set(None);
+        ctx.pinned.set(None);
+        ctx.return_to.set(None);
+        ctx.tab.set(Tab::Molecules);
+        ctx.filter.set(Filter::All);
+    }
+    ctx.document.set(Some(next));
+    true
+}
+
+fn request_error(ctx: Ctx, base: &Value, error: String) {
+    if ctx.document.with_untracked(|doc| {
+        doc.as_ref().is_some_and(|current| current["session"]["id"] == base["session"]["id"])
+    }) {
+        ctx.error.set(Some(error));
+    }
+}
+
+fn open_model(file: web_sys::File, ctx: Ctx) {
+    let Some(base) = ctx.document.get_untracked() else { return; };
+    let has_reviews = base["review_decisions"].as_array().is_some_and(|rows| !rows.is_empty());
+    if has_reviews && !web_sys::window().is_some_and(|window| {
+        window.confirm_with_message("Open this model and discard unsaved review decisions?")
+            .unwrap_or(false)
+    }) {
+        return;
+    }
+    ctx.importing.set(true);
     spawn_local(async move {
-        match fetch_json("POST", "/api/review", Some(decision.to_string())).await {
+        let body = JsValue::from(file);
+        match fetch_json("POST", "/api/model", Some((&body, "application/octet-stream")), Some(&base)).await {
             Ok(value) => {
-                // A session's review ledger is append-only. Its length orders
-                // authoritative snapshots regardless of response arrival order.
-                let current = ctx.document.with_untracked(|doc| doc.as_ref().and_then(review_count));
-                if review_count(&value) <= current {
+                if apply_snapshot(ctx, value) {
+                    ctx.error.set(None);
+                    ctx.message.set(Some("Model opened.".into()));
+                }
+            }
+            Err(err) => request_error(ctx, &base, err),
+        }
+        ctx.importing.set(false);
+    });
+}
+
+fn post_review(decision: Value, ctx: Ctx) {
+    let Some(base) = ctx.document.get_untracked() else { return; };
+    if imported_model(&base) {
+        return;
+    }
+    spawn_local(async move {
+        let body = JsValue::from_str(&decision.to_string());
+        match fetch_json("POST", "/api/review", Some((&body, "application/json")), Some(&base)).await {
+            Ok(value) => {
+                if !apply_snapshot(ctx, value) {
                     return;
                 }
-                ctx.document.set(Some(value));
                 ctx.error.set(None);
                 ctx.message.set(Some(
                     "Review decision recorded. Engine recommendations, existing annotations and the model were left unchanged.".into(),
                 ));
             }
-            Err(err) => ctx.error.set(Some(err)),
+            Err(err) => request_error(ctx, &base, err),
         }
     });
 }
 
-fn review_count(document: &Value) -> Option<usize> {
-    document.get("review_decisions")?.as_array().map(Vec::len)
-}
-
-async fn fetch_json(method: &str, url: &str, body: Option<String>) -> Result<Value, String> {
+async fn fetch_json(
+    method: &str, url: &str, body: Option<(&JsValue, &str)>, base: Option<&Value>,
+) -> Result<Value, String> {
     let opts = RequestInit::new();
     opts.set_method(method);
     opts.set_mode(web_sys::RequestMode::SameOrigin);
-    if let Some(body) = body {
-        opts.set_body(&wasm_bindgen::JsValue::from_str(&body));
+    if let Some((body, content_type)) = body {
+        opts.set_body(body);
         let headers = Headers::new().map_err(|err| format!("{err:?}"))?;
-        headers
-            .set("Content-Type", "application/json")
-            .map_err(|err| format!("{err:?}"))?;
+        headers.set("Content-Type", content_type).map_err(|err| format!("{err:?}"))?;
+        if let Some(document) = base {
+            let session = &document["session"];
+            headers.set("X-Model-Session", &text(session, "id")).map_err(|err| format!("{err:?}"))?;
+            headers.set("X-Model-Snapshot", &session["snapshot"].to_string()).map_err(|err| format!("{err:?}"))?;
+        }
         opts.set_headers(&headers);
     }
     let request = Request::new_with_str_and_init(url, &opts).map_err(|err| format!("{err:?}"))?;
@@ -1219,7 +1346,9 @@ fn proposal_url(group: &Value) -> Option<String> {
 
 fn annotation_url(annotation: &Value) -> Option<String> {
     if let Some(uri) = annotation.get("resource_uri").and_then(Value::as_str).filter(|value| !value.is_empty()) {
-        return Some(uri.to_string());
+        let lower = uri.to_ascii_lowercase();
+        return (lower.starts_with("https://") || lower.starts_with("http://"))
+            .then(|| uri.to_string());
     }
     identifiers_org_url(
         annotation.get("namespace").and_then(Value::as_str),
@@ -1280,7 +1409,7 @@ fn find_element<'a>(document: &'a Value, kind: &str, sid: &str) -> Option<&'a Va
     })
 }
 
-fn annotation_list(value: Option<&Value>) -> AnyView {
+fn annotation_list(value: Option<&Value>, link_resources: bool) -> AnyView {
     let Some(Value::Array(items)) = value else {
         return ().into_any();
     };
@@ -1290,7 +1419,8 @@ fn annotation_list(value: Option<&Value>) -> AnyView {
     view! {
         <ul class="terms">
             {items.iter().map(|annotation| {
-                view! { <li>{annotation_text(annotation)}</li> }
+                let url = link_resources.then(|| annotation_url(annotation)).flatten();
+                view! { <li>{check_link(annotation_text(annotation), url)}</li> }
             }).collect_view()}
         </ul>
     }
@@ -1434,6 +1564,7 @@ fn category_class(category: &str) -> &'static str {
         "suggested" => "high",
         "abstained" => "abstained",
         "excluded" => "excluded",
+        "not_run" => "not-run",
         "error" => "error",
         _ => "",
     }
@@ -1446,6 +1577,7 @@ fn category_label(category: &str) -> &'static str {
         "abstained" => "Abstained",
         "no_candidate" => "No candidate",
         "excluded" => "Excluded",
+        "not_run" => "Not run",
         _ => "Error",
     }
 }

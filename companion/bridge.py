@@ -1,4 +1,4 @@
-"""Loopback saved-output review bridge for the Phase 3 prototype.
+"""Loopback review and local SBML model-session bridge.
 
 Serves the translated interchange document and review operations on
 127.0.0.1 only. There are no live annotation endpoints, provider
@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import json
 import sys
+from copy import deepcopy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
 from typing import Any
 from urllib.parse import urlparse
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -31,6 +33,7 @@ from companion.contract import (  # noqa: E402
     dumps,
     record_review_decision,
 )
+from companion.model_import import MAX_MODEL_BYTES, ModelImportError, project_sbml  # noqa: E402
 
 FIXTURES = ROOT / "fixtures"
 FRONTEND_DIST = ROOT / "frontend" / "dist"
@@ -68,52 +71,67 @@ def load_saved_document() -> dict[str, Any]:
     )
 
 
+class SessionConflict(ValueError):
+    """Request targets a superseded bridge, session or import base."""
+
+
 class ReviewSession:
     def __init__(self) -> None:
         self._review_lock = Lock()
+        self.bridge_id = uuid4().hex
+        self.session_id = uuid4().hex
+        self.snapshot = 0
+        self.source_bytes: bytes | None = None
         self.document = load_saved_document()
-        self.original_engine = {
-            (
-                element["identity"]["element_kind"],
-                element["identity"]["sid"],
-            ): json.loads(json.dumps(element.get("engine_result")))
-            for element in self.document["elements"]
-        }
-        self.original_existing = {
-            (
-                element["identity"]["element_kind"],
-                element["identity"]["sid"],
-            ): json.loads(json.dumps(element.get("existing_annotations")))
-            for element in self.document["elements"]
-        }
 
     def contract_payload(self) -> dict[str, Any]:
-        payload = json.loads(dumps(self.document))
-        payload["prototype"] = {
-            "synthetic_saved_results": True,
-            "notice": (
-                "This prototype displays synthetic saved AAAIM interchange "
-                "results. It does not run annotation inference."
-            ),
-            "contract_version": CONTRACT_VERSION,
+        with self._review_lock:
+            return self._snapshot_payload()
+
+    def _snapshot_payload(self) -> dict[str, Any]:
+        saved = self.source_bytes is None
+        payload = json.loads(dumps(self.document)) if saved else deepcopy(self.document)
+        payload["session"] = {
+            "bridge_id": self.bridge_id,
+            "id": self.session_id,
+            "snapshot": self.snapshot,
+            "mode": "saved_output" if saved else "imported",
+            "source_sha256": None if saved else self.document["model_revision"],
         }
+        if saved:
+            payload["prototype"] = {
+                "synthetic_saved_results": True,
+                "contract_version": CONTRACT_VERSION,
+            }
         return payload
 
-    def apply_review(self, decision: dict[str, Any]) -> dict[str, Any]:
-        # Publish each validated ledger append and capture its response together.
-        with self._review_lock:
-            updated = record_review_decision(self.document, decision)
-            self._assert_originals_unchanged(updated)
-            self.document = updated
-            return self.contract_payload()
+    def _require_session(self, session_id: str, snapshot: str | None = None) -> None:
+        if session_id != self.session_id or (snapshot is not None and snapshot != str(self.snapshot)):
+            raise SessionConflict("The model session changed. Reload this page and retry.")
 
-    def _assert_originals_unchanged(self, document: dict[str, Any]) -> None:
-        for element in document["elements"]:
-            key = (element["identity"]["element_kind"], element["identity"]["sid"])
-            if element.get("engine_result") != self.original_engine[key]:
-                raise ContractError("review decisions must not mutate engine recommendations")
-            if element.get("existing_annotations") != self.original_existing[key]:
-                raise ContractError("review decisions must not mutate existing annotations")
+    def open_model(self, source: bytes, *, session_id: str, snapshot: str) -> dict[str, Any]:
+        with self._review_lock:
+            self._require_session(session_id, snapshot)
+        imported = project_sbml(source)
+        with self._review_lock:
+            self._require_session(session_id, snapshot)
+            self.document = imported
+            self.source_bytes = source
+            self.session_id = uuid4().hex
+            self.snapshot += 1
+            return self._snapshot_payload()
+
+    def apply_review(self, decision: dict[str, Any], *, session_id: str) -> dict[str, Any]:
+        with self._review_lock:
+            self._require_session(session_id)
+            if self.source_bytes is not None:
+                raise ContractError("Imported models are read-only in this checkpoint.")
+            updated = record_review_decision(self.document, decision)
+            if updated["elements"] != self.document["elements"]:
+                raise ContractError("Review decisions must preserve model elements and engine results.")
+            self.document = updated
+            self.snapshot += 1
+            return self._snapshot_payload()
 
 
 SESSION = ReviewSession()
@@ -121,11 +139,15 @@ SESSION = ReviewSession()
 
 class BridgeHandler(BaseHTTPRequestHandler):
     server_version = "AAAIMReviewBridge/0.3"
+    timeout = 15
 
     def log_message(self, format: str, *args: Any) -> None:
         sys.stderr.write("%s - %s\n" % (self.address_string(), format % args))
 
     def do_GET(self) -> None:  # noqa: N802
+        if not self._valid_host():
+            self._send_json(403, {"error": "Use the loopback address printed by the bridge."})
+            return
         parsed = urlparse(self.path)
         if parsed.path == "/api/health":
             self._send_json(
@@ -134,7 +156,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
                     "ok": True,
                     "loopback_only": True,
                     "contract_version": CONTRACT_VERSION,
-                    "synthetic_saved_results": True,
+                    "synthetic_saved_results": SESSION.source_bytes is None,
                 },
             )
             return
@@ -147,24 +169,56 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self._serve_static(parsed.path)
 
     def do_POST(self) -> None:  # noqa: N802
+        if not self._valid_host() or self.headers.get("Origin") != f'http://{self.headers.get("Host")}':
+            self._send_json(403, {"error": "Requests must originate from this local bridge."})
+            return
         parsed = urlparse(self.path)
-        if parsed.path != "/api/review":
+        if parsed.path not in ("/api/review", "/api/model"):
             self._send_json(404, {"error": "unknown endpoint"})
             return
-        length = int(self.headers.get("Content-Length") or "0")
-        if length <= 0 or length > MAX_BODY:
+        importing = parsed.path == "/api/model"
+        expected_type = "application/octet-stream" if importing else "application/json"
+        if self.headers.get_content_type() != expected_type:
+            self._send_json(415, {"error": f"Expected {expected_type}."})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        limit = MAX_MODEL_BYTES if importing else MAX_BODY
+        if length > limit:
+            self._send_json(413, {"error": "SBML uploads must be no larger than 4 MiB." if importing else "Review request too large."})
+            return
+        if length <= 0 or self.headers.get("Transfer-Encoding"):
             self._send_json(400, {"error": "invalid request body"})
             return
         raw = self.rfile.read(length)
+        if len(raw) != length:
+            self._send_json(400, {"error": "Incomplete request body."})
+            return
+        session_id = self.headers.get("X-Model-Session", "")
         try:
-            decision = json.loads(raw.decode("utf-8"))
-            if not isinstance(decision, dict):
-                raise ContractError("review decision must be an object")
-            payload = SESSION.apply_review(decision)
-        except (ContractError, json.JSONDecodeError, ValueError) as exc:
+            if importing:
+                payload = SESSION.open_model(
+                    raw, session_id=session_id, snapshot=self.headers.get("X-Model-Snapshot", ""),
+                )
+            else:
+                decision = json.loads(raw.decode("utf-8"))
+                if not isinstance(decision, dict):
+                    raise ContractError("review decision must be an object")
+                payload = SESSION.apply_review(decision, session_id=session_id)
+        except SessionConflict as exc:
+            self._send_json(409, {"error": str(exc)})
+            return
+        except (ContractError, ModelImportError, ValueError) as exc:
             self._send_json(400, {"error": str(exc)})
             return
         self._send_json(200, payload)
+
+    def _valid_host(self) -> bool:
+        port = self.server.server_address[1]
+        expected = HOST if port == 80 else f"{HOST}:{port}"
+        return self.headers.get("Host") == expected
 
     def _serve_static(self, path: str) -> None:
         relative = "index.html" if path in ("", "/") else path.lstrip("/")
@@ -210,7 +264,7 @@ def main(argv: list[str] | None = None) -> None:
         )
     httpd = ThreadingHTTPServer((HOST, port), BridgeHandler)
     print(f"Saved-output review prototype: http://{HOST}:{port}/", flush=True)
-    print("Loopback only. Synthetic saved results. No live annotation.", flush=True)
+    print("Loopback only. Starts with synthetic saved results. No live annotation.", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

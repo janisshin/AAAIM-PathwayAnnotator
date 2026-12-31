@@ -2,7 +2,7 @@
 
 **Version 1.7 · 2026-12-30**
 
-The Project Maintainer approved the scope in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) and architecture in [D014](DECISIONS.md#d014-gui-integration-architecture). Gates 1–3 are closed. Phase 4 follows the approved sequence below. Only Phase 4A is authorized for implementation. [Project status](PROJECT_STATUS.md) · [Gate 3 closure](reports/phase_3_revision_report.md#12-gate-3-closure)
+The Project Maintainer approved the scope in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) and architecture in [D014](DECISIONS.md#d014-gui-integration-architecture). Gates 1–3 are closed. Phase 4A is submitted for manual review and independent verification. Phase 4B–4F require separate implementation authorization. [Project status](PROJECT_STATUS.md) · [Gate 3 closure](reports/phase_3_revision_report.md#12-gate-3-closure) · [Phase 4A report](reports/phase_4a_report.md)
 
 ## 1. Purpose and scope
 
@@ -69,7 +69,7 @@ Use saved AAAIM outputs or cleared fixtures to build the smallest useful Pathway
 
 Approved implementation sequence:
 
-- **Phase 4A — Model import and session management.**
+- **Phase 4A — Model import and session management.** Checkpoint published for review. [Report](reports/phase_4a_report.md)
 - **Phase 4B — Live species annotation.**
 - **Phase 4C — Working-model annotation application, manual editing, and undo/redo.**
 - **Phase 4D — Live reaction annotation and reviewed species evidence handoff.**
@@ -126,15 +126,15 @@ These original PathwayAnnotator features are desired for the completed AAAIM-Pat
 
 - **Intended functionality.** Allow users to search relevant external annotation databases during manual curation.
 - **Dependencies and prerequisites.** Live network access, explicit user-initiated search, database selection, and a policy for which AAAIM entity types may be searched.
-- **Proposed implementation phase.** Phase 4 or a later authorized curation phase, after saved-output review is accepted.
+- **Implementation milestone.** Future curation, after separate authorization.
 - **Contract or architectural changes.** Search results must enter the review workflow without mutating engine recommendations. Provenance must record that a term came from user search rather than AAAIM.
 - **Outstanding decisions.** Which databases and namespaces are in scope; whether search is limited to identifiers.org-supported resources; how search hits become reviewable proposals.
 
 ### Open model
 
 - **Intended functionality.** Support opening biological model files through the GUI.
-- **Dependencies and prerequisites.** Python model ownership from D014, SBML/Antimony reading, and a snapshot of model identity, compartments, species, reactions and existing annotations.
-- **Proposed implementation phase.** Phase 4.
+- **Dependencies and prerequisites.** Python model ownership from D014, libSBML validation, and a snapshot of model identity, compartments, species, reactions and existing annotations.
+- **Implementation phase.** Phase 4A supports local SBML. Antimony import requires later authorization.
 - **Contract or architectural changes.** Replace fixture snapshots with model-derived snapshots. Preserve SBML SId identity. Do not treat list position as identity.
 - **Outstanding decisions.** Supported model formats; handling of invalid or unsupported SBML; whether opening a model immediately starts AAAIM.
 
@@ -142,7 +142,7 @@ These original PathwayAnnotator features are desired for the completed AAAIM-Pat
 
 - **Intended functionality.** Support saving and exporting reviewed annotations to SBML.
 - **Dependencies and prerequisites.** Model mutation, complete assertion validation, and a rule for applying accepted review decisions separately from engine recommendations.
-- **Proposed implementation phase.** Phase 4.
+- **Implementation phase.** Phase 4E.
 - **Contract or architectural changes.** Export must write only authorized annotation changes and keep review state distinguishable from engine predictions.
 - **Outstanding decisions.** How rejected or restored candidates affect the export workflow, and how to implement MIRIAM/SBML annotation writing.
 
@@ -160,7 +160,7 @@ Phase 3 acceptance records a review decision and leaves the Identified count unc
 
 - **Intended functionality.** Support reversal and restoration of user annotation-editing actions.
 - **Dependencies and prerequisites.** A session history of review or model-edit actions. Original PathwayAnnotator undo operates on model edits.
-- **Proposed implementation phase.** Phase 4, with model editing and export.
+- **Implementation phase.** Phase 4C.
 - **Contract or architectural changes.** Review history must remain reconstructable. Undo must not rewrite engine results.
 - **Outstanding decisions.** Whether undo applies to review decisions only, or also to later SBML mutations.
 
@@ -168,7 +168,7 @@ Phase 3 acceptance records a review decision and leaves the Identified count unc
 
 - **Intended functionality.** Support inspection and manual curation of compartment annotations.
 - **Dependencies and prerequisites.** Compartment identity in the snapshot or model, existing GO or other compartment annotations, and manual edit controls.
-- **Proposed implementation phase.** Phase 4 or a dedicated later GUI phase.
+- **Implementation phase.** Phase 4F.
 - **Contract or architectural changes.** `compartment` is already an allowed element kind. Automated AAAIM compartment annotation is not assumed.
 - **Outstanding decisions.** Evaluate automated annotation support separately from manual curation. Do not reuse PathwayAnnotator pack compartment suggestions unless separately authorized.
 
@@ -176,7 +176,7 @@ Phase 3 acceptance records a review decision and leaves the Identified count unc
 
 - **Intended functionality.** Support inspection and manual curation of model-level annotations and metadata.
 - **Dependencies and prerequisites.** Model identity, existing model annotations, and later model mutation.
-- **Proposed implementation phase.** Phase 4 or a dedicated later GUI phase.
+- **Implementation phase.** Phase 4F.
 - **Contract or architectural changes.** Model-level annotations are not currently first-class interchange elements.
 - **Outstanding decisions.** Which metadata fields are in scope; whether Europe PMC or other live lookups are permitted.
 

@@ -41,7 +41,7 @@ def test_bridge_review_preserves_engine_results_and_existing_annotations():
         "state": "accepted",
         "origin": "user_review",
     }
-    updated = session.apply_review(decision)
+    updated = session.apply_review(decision, session_id=original["session"]["id"])
     updated_glucose = find_element(updated, sid="GLC", element_kind="species")
     assert updated_glucose["engine_result"] == glucose["engine_result"]
     assert updated_glucose["existing_annotations"] == glucose["existing_annotations"]

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic SBML import fixture. No model or benchmark data is included. -->
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+  <model id="import_fixture" name="Synthetic import model" substanceUnits="mole" extentUnits="mole" timeUnits="second">
+    <listOfCompartments>
+      <compartment id="vessel" name="Synthetic compartment" spatialDimensions="3" size="1" units="litre" constant="true"/>
+    </listOfCompartments>
+    <listOfSpecies>
+      <species id="S_IN" metaid="meta_in" name="Synthetic substrate" compartment="vessel" initialAmount="1" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false">
+        <annotation>
+          <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:bqbiol="http://biomodels.net/biology-qualifiers/">
+            <rdf:Description rdf:about="#meta_in">
+              <bqbiol:is>
+                <rdf:Bag><rdf:li rdf:resource="https://identifiers.org/CHEBI:17234"/></rdf:Bag>
+              </bqbiol:is>
+            </rdf:Description>
+          </rdf:RDF>
+        </annotation>
+      </species>
+      <species id="S_OUT" name="Synthetic product" compartment="vessel" initialAmount="0" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+      <species id="S_MOD" name="Synthetic modifier" compartment="vessel" initialAmount="1" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+    </listOfSpecies>
+    <listOfReactions>
+      <reaction id="R_IMPORT" name="Synthetic conversion" compartment="vessel" reversible="true" fast="false">
+        <listOfReactants><speciesReference species="S_IN" stoichiometry="2.5" constant="true"/></listOfReactants>
+        <listOfProducts><speciesReference species="S_OUT" stoichiometry="1" constant="true"/></listOfProducts>
+        <listOfModifiers><modifierSpeciesReference species="S_MOD"/></listOfModifiers>
+      </reaction>
+    </listOfReactions>
+  </model>
+</sbml>

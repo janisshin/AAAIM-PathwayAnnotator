@@ -143,6 +143,9 @@ label.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .seg.abstained { background: var(--likely); }
 .seg.excluded { background: var(--unknown); }
 .seg.error { background: var(--error); }
+.seg.not-run, .dot.not-run { background: repeating-linear-gradient(135deg, var(--unknown) 0 2px, var(--chip-bg) 2px 4px); }
+.open-model { display: inline-flex; align-items: center; gap: 0.4rem; }
+.open-model input { max-width: 12rem; }
 .dot.abstained { background: var(--likely); }
 .dot.excluded { background: var(--unknown); }
 .dot.error { background: var(--error); }

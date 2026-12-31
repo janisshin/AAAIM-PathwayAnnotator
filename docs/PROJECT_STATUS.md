@@ -4,9 +4,9 @@ The extension under development uses **AAAIM as its sole computational annotatio
 
 ## Current phase
 
-**Gate 3 is closed. Phase 4A is authorized.** The Project Maintainer approved the revised interface manually, and the Scientific and Technical Reviewer reviewed the published correction at source level. Later Phase 4 checkpoints require separate authorization. [Gate 3 closure](reports/phase_3_revision_report.md#12-gate-3-closure) · [Phase 4 sequence](ROADMAP.md#phase-4--live-aaaim-integration)
+**Gate 3 is closed. Phase 4A is submitted for Project Maintainer manual review and independent technical verification.** This checkpoint supports local SBML import and read-only model sessions. Phase 4B and subsequent implementation checkpoints require separate authorization. [Gate 3 closure](reports/phase_3_revision_report.md#12-gate-3-closure) · [Phase 4A report](reports/phase_4a_report.md) · [Phase 4 sequence](ROADMAP.md#phase-4--live-aaaim-integration)
 
-The prototype reviews synthetic saved AAAIM interchange results. Live AAAIM integration and SBML export fidelity remain unverified. Deferred completed-application features are recorded on the roadmap and were not implemented in this revision cycle.
+The bridge starts in saved-output review mode. Import opens a separate, unevaluated model session. Live inference, annotation application, export and the later curation features remain deferred.
 
 ## Historical foundation
 
