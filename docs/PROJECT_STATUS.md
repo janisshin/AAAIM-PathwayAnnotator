@@ -4,7 +4,7 @@ The extension under development uses **AAAIM as its sole computational annotatio
 
 ## Current phase
 
-**Phase 4A is closed. Phase 4B remains open.** Phase 4B.3 annotation provenance is submitted for independent source review and Project Maintainer approval. The GUI now distinguishes existing model annotations from AAAIM recommendations. Remaining Phase 4B work is 4B.4 local LLM integration, 4B.5 end-to-end local inference verification, and Gate 4B maintainer approval and closure. The upstream identifiers.org URI compatibility fix is separately managed. Phase 4C and later checkpoints require separate authorization. [Phase 4A closure](reports/phase_4a_report.md#phase-4a-closure) · [Phase 4B report](reports/phase_4b_report.md) · [Phase 4B.3 report](reports/phase_4b_3_report.md)
+**Phase 4B.3 is closed. Phase 4B remains open.** The Project Maintainer approved the final annotation-results presentation after independent source review. Phase 4B.4A is a read-only local inference investigation submitted for review. Local provider implementation and live inference require separate authorization. The upstream identifiers.org URI compatibility fix remains separately managed. [Phase 4B.3 closure](reports/phase_4b_3_report.md#phase-4b3-closure) · [Phase 4B.4A investigation](reports/phase_4b_4a_local_inference_investigation.md) · [Phase 4B report](reports/phase_4b_report.md)
 
 The bridge starts in saved-output review mode. Import opens a separate, unevaluated model session. An explicit species run can add reviewable results without changing the original model. Reaction inference, annotation application and export remain deferred.
 

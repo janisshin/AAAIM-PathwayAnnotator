@@ -107,3 +107,7 @@ Both candidate subsections share the existing preview calculation. This preserve
 **Verification.** The regression suite passed **91 tests** across two runs, including eight browser tests and three pinned offline interoperability tests. Browser coverage checks both Details paths, the species and reaction results, abstention, candidate-free outcomes, Accept/Reject/Restore, component grouping and the shared preview limit. `trunk build --release --offline` passed. No live inference, external provider calls or screenshots were used.
 
 For manual review, use the existing local build. In the saved-output session, open `GLC` Details to see both candidate groups. In Reactions, open `R_UNK` Details to see the abstention explanation and ranked alternatives. Phase 4B.3 remains open for independent source review and final maintainer approval.
+
+## Phase 4B.3 closure
+
+Phase 4B.3 is closed. The Scientific and Technical Reviewer completed independent source review, and the Project Maintainer approved the final presentation. The 91 regression tests and offline release build reported above are Execution Agent verification. Phase 4B remains open. [Approved checkpoint](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/0f5ce1e0baad382e992b6eba02714f741475d6bf) · [Phase 4B.4A investigation](phase_4b_4a_local_inference_investigation.md)
