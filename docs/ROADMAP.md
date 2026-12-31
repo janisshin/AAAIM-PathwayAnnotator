@@ -2,7 +2,7 @@
 
 **Version 1.7 · 2026-12-30**
 
-The Project Maintainer approved the scope in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) and architecture in [D014](DECISIONS.md#d014-gui-integration-architecture). Gates 1–3 are closed. Phase 4A is submitted for manual review and independent verification. Phase 4B–4F require separate implementation authorization. [Project status](PROJECT_STATUS.md) · [Gate 3 closure](reports/phase_3_revision_report.md#12-gate-3-closure) · [Phase 4A report](reports/phase_4a_report.md)
+The Project Maintainer approved the scope in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) and architecture in [D014](DECISIONS.md#d014-gui-integration-architecture). Gates 1–3 and Phase 4A are closed. Phase 4B is authorized. Phase 4C–4F require separate implementation authorization. [Project status](PROJECT_STATUS.md) · [Phase 4A closure](reports/phase_4a_report.md#phase-4a-closure)
 
 ## 1. Purpose and scope
 
@@ -69,8 +69,8 @@ Use saved AAAIM outputs or cleared fixtures to build the smallest useful Pathway
 
 Approved implementation sequence:
 
-- **Phase 4A — Model import and session management.** Checkpoint published for review. [Report](reports/phase_4a_report.md)
-- **Phase 4B — Live species annotation.**
+- **Phase 4A — Model import and session management.** Closed following manual approval and independent source review. [Closure](reports/phase_4a_report.md#phase-4a-closure)
+- **Phase 4B — Live species annotation.** Authorized.
 - **Phase 4C — Working-model annotation application, manual editing, and undo/redo.**
 - **Phase 4D — Live reaction annotation and reviewed species evidence handoff.**
 - **Phase 4E — Safe annotated-model export.**
