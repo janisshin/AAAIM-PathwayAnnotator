@@ -371,6 +371,19 @@ ul.rejected li { display: flex; gap: 10px; align-items: baseline; }
 .session-log-entry[data-severity="SUCCESS"] b { color: var(--done); }
 .session-log-entry[data-severity="WARNING"] b { color: var(--likely); }
 .session-log-entry[data-severity="ERROR"] b { color: var(--error); }
+.species-config-panel {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; padding: 12px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface); margin-bottom: 12px;
+}
+.species-config-panel label { display: grid; gap: 3px; }
+.species-config-panel p { flex: 1 1 14rem; margin: 0; }
+.species-status {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  border: 1px solid var(--border); border-radius: 8px; margin: 0 0 12px;
+  padding: 6px 12px; background: var(--surface);
+}
+.species-status p { margin: 0; }
+.species-status progress { width: 7rem; }
 /* Open from BioModels: the search, on the start page or in a dialog. */
 .bm-search { margin: 6px 0 12px; }
 .bm-query { width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; }

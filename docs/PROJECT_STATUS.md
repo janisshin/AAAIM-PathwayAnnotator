@@ -4,9 +4,9 @@ The extension under development uses **AAAIM as its sole computational annotatio
 
 ## Current phase
 
-**Phase 4A is closed. Phase 4B is authorized.** The Project Maintainer approved the GUI after manual inspection, and the Scientific and Technical Reviewer independently accepted the Phase 4A source. [Phase 4A closure](reports/phase_4a_report.md#phase-4a-closure) · [Phase 4 sequence](ROADMAP.md#phase-4--live-aaaim-integration)
+**Phase 4A is closed. Phase 4B is submitted for independent source review and Project Maintainer approval.** The new checkpoint supports explicit, cancellable species annotation. Verification used synthetic outputs. Phase 4C and later checkpoints require separate authorization. [Phase 4A closure](reports/phase_4a_report.md#phase-4a-closure) · [Phase 4B report](reports/phase_4b_report.md)
 
-The bridge starts in saved-output review mode. Import opens a separate, unevaluated model session. Live inference, annotation application, export and the later curation features remain deferred.
+The bridge starts in saved-output review mode. Import opens a separate, unevaluated model session. An explicit species run can add reviewable results without changing the original model. Reaction inference, annotation application and export remain deferred.
 
 ## Historical foundation
 

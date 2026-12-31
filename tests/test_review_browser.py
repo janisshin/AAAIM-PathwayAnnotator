@@ -435,3 +435,91 @@ def test_session_log_retains_history_copies_text_and_follows_only_at_bottom(brid
                 await browser.close()
 
     asyncio.run(check())
+
+
+def test_live_species_toolbar_cancellation_retry_and_review(bridge_url, species_workers):
+    fixture = Path(__file__).resolve().parents[1] / "fixtures" / "synthetic_phase4a_model.xml"
+
+    async def check():
+        async with playwright.async_playwright() as api:
+            browser = await launch_browser(api)
+            try:
+                page = await browser.new_page()
+                await page.goto(bridge_url)
+                upload = page.get_by_label("Open model")
+                await upload.set_input_files(fixture)
+                status = page.get_by_role("region", name="Species annotation status")
+                await playwright.expect(status).to_contain_text("Not run")
+                assert not species_workers
+                await page.get_by_role("button", name="Species annotation", exact=True).click()
+                await page.get_by_label("LLM provider").select_option("openai")
+                await playwright.expect(page.locator(".species-config-panel")).to_contain_text("OPENAI_API_KEY is available")
+                await page.get_by_role("textbox", name="Model", exact=True).fill("gpt-test-wait")
+                run = page.get_by_role("button", name="Run species annotation")
+                log = page.locator(".session-log-entry")
+                dialogs = []
+
+                async def decline(dialog):
+                    dialogs.append(dialog.message)
+                    await dialog.dismiss()
+
+                page.once("dialog", decline)
+                await run.click()
+                assert "model-derived information to OpenAI" in dialogs[-1]
+                assert not species_workers
+                await page.get_by_role("button", name="Hide log").click()
+                page.once("dialog", lambda dialog: dialog.accept())
+                await run.click()
+                await playwright.expect(status).to_contain_text("Running")
+                await playwright.expect(status.get_by_label("Elapsed time")).to_be_visible()
+                await playwright.expect(status.get_by_role("progressbar")).to_be_visible()
+                await playwright.expect(upload).to_be_disabled()
+                await playwright.expect(run).to_be_disabled()
+                await page.get_by_role("tab", name="Reactions").click()
+                await playwright.expect(row(page, "R_IMPORT")).to_contain_text("Not run")
+                await status.get_by_role("button", name="Cancel species annotation").click()
+                await playwright.expect(status).to_contain_text("Cancelled")
+                await playwright.expect(page.get_by_role("button", name="Show log")).to_be_visible()
+                await playwright.expect(page.locator(".session-log-summary")).to_contain_text("Species annotation cancelled")
+                old = await (await page.request.get(f"{bridge_url}/api/contract")).json()
+
+                stale_delivered = asyncio.Event()
+
+                async def stale_poll(route):
+                    if route.request.method == "GET" and not stale_delivered.is_set():
+                        await route.fulfill(json=old)
+                        stale_delivered.set()
+                    else:
+                        await route.continue_()
+
+                await page.route("**/api/species", stale_poll)
+                page.once("dialog", lambda dialog: dialog.accept())
+                await run.click()
+                await playwright.expect(status).to_contain_text("Running")
+                await asyncio.wait_for(stale_delivered.wait(), timeout=5)
+                (species_workers[-1].directory / "release").touch()
+                await playwright.expect(status).to_contain_text("Completed")
+                await playwright.expect(page.get_by_role("button", name="Show log")).to_be_visible()
+                await page.get_by_role("tab", name="Molecules").click()
+                await row(page, "S_OUT").get_by_role("button", name="Details").click()
+                details = row(page, "S_OUT").locator(".details")
+                await playwright.expect(details).to_contain_text("Synthetic gene component")
+                await details.get_by_role("button", name="Accept", exact=True).click()
+                await playwright.expect(details).to_contain_text("Accepted as a review decision")
+                await playwright.expect(row(page, "S_MOD")).to_contain_text("Abstained")
+                await playwright.expect(page.locator(".progress").first).to_contain_text("1 of 3 identified")
+                await page.get_by_role("button", name="Show log").click()
+                await playwright.expect(log.filter(has_text="Species annotation cancelled.")).to_have_count(1)
+                await playwright.expect(log.filter(has_text="Species annotation completed.")).to_have_count(1)
+                await playwright.expect(log.last).to_contain_text("Recommendation accepted for review.")
+
+                page.once("dialog", decline)
+                await run.click()
+                assert "discards their review decisions" in dialogs[-1]
+                await playwright.expect(details).to_contain_text("Accepted as a review decision")
+                assert len(species_workers) == 2
+            finally:
+                bridge.SESSION.shutdown_species()
+                await browser.close()
+
+    asyncio.run(check())

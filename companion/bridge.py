@@ -1,8 +1,6 @@
 """Loopback review and local SBML model-session bridge.
 
-Serves the translated interchange document and review operations on
-127.0.0.1 only. There are no live annotation endpoints, provider
-credentials, or unrestricted filesystem access.
+Serves local model sessions, review and species jobs on 127.0.0.1 only.
 """
 
 from __future__ import annotations
@@ -12,7 +10,9 @@ import sys
 from copy import deepcopy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Lock
+from subprocess import TimeoutExpired
+from threading import Lock, Thread
+from time import monotonic
 from typing import Any
 from urllib.parse import urlparse
 from uuid import uuid4
@@ -34,6 +34,10 @@ from companion.contract import (  # noqa: E402
     record_review_decision,
 )
 from companion.model_import import MAX_MODEL_BYTES, ModelImportError, project_sbml  # noqa: E402
+from companion.species_run import (  # noqa: E402
+    ACTIVE, FAILURES, SpeciesRun, Worker, credential_status, launch_worker,
+    translate_results, validate_configuration,
+)
 
 FIXTURES = ROOT / "fixtures"
 FRONTEND_DIST = ROOT / "frontend" / "dist"
@@ -87,6 +91,8 @@ class ReviewSession:
         self.snapshot = 0
         self.source_bytes: bytes | None = None
         self.document = load_saved_document()
+        self.species_run: SpeciesRun | None = None
+        self._species_thread: Thread | None = None
 
     def contract_payload(self) -> dict[str, Any]:
         with self._review_lock:
@@ -107,6 +113,10 @@ class ReviewSession:
                 "synthetic_saved_results": True,
                 "contract_version": CONTRACT_VERSION,
             }
+        else:
+            payload["session"]["credentials"] = credential_status()
+        if self.species_run is not None:
+            payload["session"]["species_run"] = self.species_run.payload()
         return payload
 
     def _require_session(self, session_id: str, snapshot: str | None = None) -> None:
@@ -118,11 +128,14 @@ class ReviewSession:
     def open_model(self, source: bytes, *, session_id: str, snapshot: str) -> dict[str, Any]:
         with self._review_lock:
             self._require_session(session_id, snapshot)
+            self._require_idle()
         imported = project_sbml(source)
         with self._review_lock:
             self._require_session(session_id, snapshot)
+            self._require_idle()
             self.document = imported
             self.source_bytes = source
+            self.species_run = None
             self.session_id = uuid4().hex
             self.snapshot += 1
             return self._snapshot_payload()
@@ -130,7 +143,8 @@ class ReviewSession:
     def apply_review(self, decision: dict[str, Any], *, session_id: str) -> dict[str, Any]:
         with self._review_lock:
             self._require_session(session_id)
-            if self.source_bytes is not None:
+            self._require_idle()
+            if self.source_bytes is not None and "run_id" not in self.document:
                 raise ContractError("Imported models are read-only in this checkpoint.")
             updated = record_review_decision(self.document, decision)
             if updated["elements"] != self.document["elements"]:
@@ -138,6 +152,126 @@ class ReviewSession:
             self.document = updated
             self.snapshot += 1
             return self._snapshot_payload()
+
+    def _require_idle(self) -> None:
+        if self.species_run is not None and self.species_run.state in ACTIVE:
+            raise ContractError("Wait for species annotation to finish or cancel the active run.")
+
+    def species_status(self, session_id: str, snapshot: str) -> dict[str, Any]:
+        with self._review_lock:
+            self._require_session(session_id)
+            return {"unchanged": True} if snapshot == str(self.snapshot) else self._snapshot_payload()
+
+    def start_species(self, request: dict, *, session_id: str, snapshot: str) -> dict:
+        with self._review_lock:
+            self._require_session(session_id, snapshot)
+            self._require_idle()
+            if self.source_bytes is None or not any(
+                item["identity"]["element_kind"] == "species" for item in self.document["elements"]
+            ):
+                raise ContractError("Open an SBML model with species before starting annotation.")
+            if self.document["review_decisions"] and request.get("replace_review") is not True:
+                raise ContractError("Confirm replacing the previous species results and review decisions.")
+            configuration = validate_configuration(request)
+            worker = launch_worker(self.source_bytes, configuration)
+            run = SpeciesRun(self.session_id, self.document["model_revision"], configuration)
+            run.event("INFO", "Species annotation worker started.")
+            thread = Thread(target=self._observe_species, args=(run, worker, self.document), daemon=True)
+            try:
+                thread.start()
+            except RuntimeError as exc:
+                worker.stop()
+                worker.scratch.cleanup()
+                raise ContractError("Could not monitor the isolated species worker.") from exc
+            self.species_run = run
+            self.snapshot += 1
+            self._species_thread = thread
+            return self._snapshot_payload()
+
+    def cancel_species(self, run_id: str, *, session_id: str) -> dict:
+        with self._review_lock:
+            self._require_session(session_id)
+            run = self.species_run
+            if run is None or run.run_id != run_id:
+                raise SessionConflict(invalidated=False)
+            if run.state == "running":
+                run.state = "cancelling"
+                run.event("WARNING", "Cancellation requested. Provider requests or costs already incurred may remain.")
+                run.cancel.set()
+                self.snapshot += 1
+            return self._snapshot_payload()
+
+    def _observe_species(self, run: SpeciesRun, worker: Worker, source_document: dict) -> None:
+        failure = "execution"
+        translated = None
+        reported_started = False
+        try:
+            while not run.cancel.is_set():
+                if not reported_started and (worker.directory / "started").is_file():
+                    with self._review_lock:
+                        if self.species_run is run and run.state == "running":
+                            run.event("INFO", "AAAIM species workflow started.")
+                            self.snapshot += 1
+                    reported_started = True
+                try:
+                    worker.process.wait(timeout=0.2)
+                    break
+                except TimeoutExpired:
+                    continue
+            if run.cancel.is_set():
+                worker.stop()
+            elif worker.process.returncode == 0:
+                failure = "output"
+                outcome = read_json(worker.directory / "outcome.json")
+                if outcome == "completed":
+                    csv_path = worker.directory / "species.csv"
+                    if csv_path.stat().st_size > 32 * 1024 * 1024:
+                        raise ValueError("Output exceeds the local result limit.")
+                    rows = read_csv_rows(csv_path)
+                    if any(not row.get("id") or "annotation" not in row for row in rows):
+                        raise ValueError("Invalid species result columns.")
+                    translated = translate_results(source_document, run, rows)
+                elif isinstance(outcome, str) and outcome in FAILURES:
+                    failure = outcome
+        except (OSError, ValueError):
+            pass
+        finally:
+            worker.stop()
+            try:
+                worker.scratch.cleanup()
+            except OSError:
+                cleanup_failed = True
+            else:
+                cleanup_failed = False
+        with self._review_lock:
+            if self.species_run is not run or self.session_id != run.session_id or (
+                self.document["model_revision"] != run.fingerprint
+            ):
+                return
+            run.duration = monotonic() - run.started
+            if cleanup_failed:
+                run.event("WARNING", "Could not clean up all temporary worker files.")
+            if run.state == "cancelling":
+                run.state = "cancelled"
+                run.event("WARNING", "Species annotation cancelled. Previous review state was retained.")
+            elif translated is None:
+                run.state = "failed"
+                run.event("ERROR", FAILURES[failure])
+            else:
+                self.document = translated
+                run.state = "completed"
+                run.event("SUCCESS", "Species annotation completed. Results are available for review.")
+            self.snapshot += 1
+
+    def shutdown_species(self) -> None:
+        with self._review_lock:
+            run = self.species_run
+            thread = self._species_thread
+            if run is not None and run.state in ACTIVE:
+                run.state = "cancelling"
+                run.cancel.set()
+        if thread is not None:
+            thread.join()
 
 
 SESSION = ReviewSession()
@@ -169,6 +303,16 @@ class BridgeHandler(BaseHTTPRequestHandler):
         if parsed.path == "/api/contract":
             self._send_json(200, SESSION.contract_payload())
             return
+        if parsed.path == "/api/species":
+            try:
+                payload = SESSION.species_status(
+                    self.headers.get("X-Model-Session", ""), self.headers.get("X-Model-Snapshot", ""),
+                )
+            except SessionConflict as exc:
+                self._send_conflict(exc)
+                return
+            self._send_json(200, payload)
+            return
         if parsed.path.startswith("/api/"):
             self._send_json(404, {"error": "unknown endpoint"})
             return
@@ -179,7 +323,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._send_json(403, {"error": "Requests must originate from this local bridge."})
             return
         parsed = urlparse(self.path)
-        if parsed.path not in ("/api/review", "/api/model"):
+        if parsed.path not in ("/api/review", "/api/model", "/api/species", "/api/species/cancel"):
             self._send_json(404, {"error": "unknown endpoint"})
             return
         importing = parsed.path == "/api/model"
@@ -211,19 +355,36 @@ class BridgeHandler(BaseHTTPRequestHandler):
             else:
                 decision = json.loads(raw.decode("utf-8"))
                 if not isinstance(decision, dict):
-                    raise ContractError("review decision must be an object")
-                payload = SESSION.apply_review(decision, session_id=session_id)
+                    raise ContractError("The request must contain a JSON object.")
+                if parsed.path == "/api/species":
+                    payload = SESSION.start_species(
+                        decision, session_id=session_id, snapshot=self.headers.get("X-Model-Snapshot", ""),
+                    )
+                elif parsed.path == "/api/species/cancel":
+                    payload = SESSION.cancel_species(decision.get("run_id", ""), session_id=session_id)
+                else:
+                    payload = SESSION.apply_review(decision, session_id=session_id)
         except SessionConflict as exc:
-            code = "session_invalidated" if exc.invalidated else "snapshot_conflict"
-            self._send_json(409, {"error": str(exc), "code": code})
+            self._send_conflict(exc)
             return
         except ModelImportError as exc:
             self._send_json(400, {"error": str(exc), "import_reason": str(exc)})
+            return
+        except ContractError as exc:
+            details = (
+                {"species_reason": str(exc)} if parsed.path.startswith("/api/species")
+                else {"import_reason": str(exc)} if importing else {}
+            )
+            self._send_json(400, {"error": str(exc), **details})
             return
         except ValueError as exc:
             self._send_json(400, {"error": str(exc)})
             return
         self._send_json(200, payload)
+
+    def _send_conflict(self, exc: SessionConflict) -> None:
+        code = "session_invalidated" if exc.invalidated else "snapshot_conflict"
+        self._send_json(409, {"error": str(exc), "code": code})
 
     def _valid_host(self) -> bool:
         port = self.server.server_address[1]
@@ -274,12 +435,13 @@ def main(argv: list[str] | None = None) -> None:
         )
     httpd = ThreadingHTTPServer((HOST, port), BridgeHandler)
     print(f"Saved-output review prototype: http://{HOST}:{port}/", flush=True)
-    print("Loopback only. Starts with synthetic saved results. No live annotation.", flush=True)
+    print("Loopback only. Starts with synthetic saved results. Species annotation requires explicit confirmation.", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         print("\nStopped.", flush=True)
     finally:
+        SESSION.shutdown_species()
         httpd.server_close()
 
 

@@ -12,7 +12,9 @@ use wasm_bindgen_futures::{spawn_local, JsFuture};
 use web_sys::{Headers, Request, RequestInit, Response};
 
 mod session_log;
+mod species_annotation;
 use session_log::{SessionLog, SessionLogPanel, Severity};
+use species_annotation::{SpeciesConfig, SpeciesControls, SpeciesStatus};
 
 const DISPLAY_LIMIT: usize = 5;
 
@@ -49,6 +51,8 @@ struct Ctx {
     about: RwSignal<bool>,
     loading: RwSignal<bool>,
     importing: RwSignal<bool>,
+    run_request: RwSignal<bool>,
+    species_config: RwSignal<bool>,
 }
 
 #[component]
@@ -65,6 +69,8 @@ fn App() -> impl IntoView {
         about: RwSignal::new(false),
         loading: RwSignal::new(true),
         importing: RwSignal::new(false),
+        run_request: RwSignal::new(false),
+        species_config: RwSignal::new(false),
     };
     provide_context(ctx);
     ctx.log.write(Severity::Info, "Application initialized.");
@@ -78,8 +84,9 @@ fn App() -> impl IntoView {
                     } else {
                         "Saved-output review session loaded."
                     };
-                    ctx.document.set(Some(value));
                     ctx.log.write(Severity::Info, initial);
+                    species_annotation::log_events(ctx.log, None, &value);
+                    ctx.document.set(Some(value));
                 }
                 Err(err) => log_failure(ctx.log, "Could not load the model session", err),
             }
@@ -105,7 +112,8 @@ fn App() -> impl IntoView {
                         type="file"
                         accept=".xml,.sbml,application/xml"
                         aria-label="Open model"
-                        disabled=move || ctx.document.get().is_none() || ctx.importing.get()
+                        disabled=move || ctx.document.with(|doc| doc.as_ref().is_none_or(species_annotation::active))
+                            || ctx.importing.get() || ctx.run_request.get()
                         on:change=move |event| {
                             let input = event_target::<web_sys::HtmlInputElement>(&event);
                             if let Some(file) = input.files().and_then(|files| files.get(0)) {
@@ -115,6 +123,7 @@ fn App() -> impl IntoView {
                         }
                     />
                 </label>
+                <SpeciesControls/>
                 <button
                     class="link"
                     title="How to use the annotator"
@@ -137,11 +146,13 @@ fn App() -> impl IntoView {
             <SessionLogPanel log=ctx.log/>
             <p class="notice">{move || {
                 if ctx.document.with(|doc| doc.as_ref().is_some_and(imported_model)) {
-                    "Local SBML model · Read-only · AAAIM annotation not run"
+                    "Local SBML model · Read-only source · Species review"
                 } else {
                     "Synthetic saved AAAIM results · Review decisions only"
                 }
             }}</p>
+            <SpeciesConfig/>
+            <SpeciesStatus/>
             {move || ctx.document.get().and_then(|doc| doc.get("import_notices").cloned())
                 .and_then(|notices| notices.as_array().cloned())
                 .unwrap_or_default().into_iter().filter_map(|notice| notice.as_str().map(str::to_owned))
@@ -693,9 +704,18 @@ fn Details(kind: String, sid: String) -> impl IntoView {
                     </p>
                     {if imported_model(&doc) {
                         view! {
-                            <p class="muted">"AAAIM annotation not run."</p>
                             <h4>"Existing annotations"</h4>
                             {annotation_list(item.get("existing_annotations"), true)}
+                            {if item.get("engine_result").is_some() {
+                                view! {
+                                    {status_note(&engine_status(&item))}
+                                    <h4>"Suggestions"</h4>
+                                    {suggestions_panel(&doc, &item, ctx)}
+                                    {rejected_panel(&doc, &item, ctx)}
+                                }.into_any()
+                            } else {
+                                view! { <p class="muted">"AAAIM annotation not run."</p> }.into_any()
+                            }}
                         }.into_any()
                     } else {
                         view! {
@@ -1054,7 +1074,7 @@ fn summary_category(document: &Value, element: &Value) -> &'static str {
     if identification_annotation(element).is_some() {
         return "identified";
     }
-    if imported_model(document) {
+    if imported_model(document) && element.get("engine_result").is_none() {
         return "not_run";
     }
     let status = engine_status(element);
@@ -1213,7 +1233,9 @@ fn apply_snapshot(ctx: Ctx, next: Value) -> bool {
         ctx.return_to.set(None);
         ctx.tab.set(Tab::Molecules);
         ctx.filter.set(Filter::All);
+        ctx.species_config.set(false);
     }
+    species_annotation::log_events(ctx.log, Some(&current), &next);
     ctx.document.set(Some(next));
     true
 }
@@ -1226,6 +1248,9 @@ fn is_current_session(ctx: Ctx, base: &Value) -> bool {
 
 fn open_model(file: web_sys::File, ctx: Ctx) {
     let Some(base) = ctx.document.get_untracked() else { return; };
+    if species_annotation::active(&base) || ctx.run_request.get_untracked() {
+        return;
+    }
     let has_reviews = base["review_decisions"].as_array().is_some_and(|rows| !rows.is_empty());
     if has_reviews && !web_sys::window().is_some_and(|window| {
         window.confirm_with_message("Open this model and discard unsaved review decisions?")
@@ -1254,7 +1279,11 @@ fn open_model(file: web_sys::File, ctx: Ctx) {
 
 fn post_review(decision: Value, ctx: Ctx) {
     let Some(base) = ctx.document.get_untracked() else { return; };
-    if imported_model(&base) {
+    if base.get("run_id").is_none() {
+        return;
+    }
+    if species_annotation::active(&base) || ctx.run_request.get_untracked() {
+        ctx.log.write(Severity::Warning, "Wait for species annotation to finish before reviewing results.");
         return;
     }
     spawn_local(async move {
@@ -1331,10 +1360,12 @@ async fn fetch_json(
     let opts = RequestInit::new();
     opts.set_method(method);
     opts.set_mode(web_sys::RequestMode::SameOrigin);
-    if let Some((body, content_type)) = body {
-        opts.set_body(body);
+    if body.is_some() || base.is_some() {
         let headers = Headers::new().map_err(|_| RequestError::Request)?;
-        headers.set("Content-Type", content_type).map_err(|_| RequestError::Request)?;
+        if let Some((body, content_type)) = body {
+            opts.set_body(body);
+            headers.set("Content-Type", content_type).map_err(|_| RequestError::Request)?;
+        }
         if let Some(document) = base {
             let session = &document["session"];
             headers.set("X-Model-Session", &text(session, "id")).map_err(|_| RequestError::Request)?;
@@ -1360,7 +1391,8 @@ async fn fetch_json(
         return Err(RequestError::Http {
             status: response.status(),
             code: text(&fields, "code"),
-            import_reason: fields["import_reason"].as_str().map(str::to_owned),
+            import_reason: fields["import_reason"].as_str()
+                .or_else(|| fields["species_reason"].as_str()).map(str::to_owned),
         });
     }
     payload.map_err(|_| RequestError::Response)
@@ -1448,7 +1480,7 @@ fn identifiers_org_url(namespace: Option<&str>, accession: Option<&str>, term: O
     let prefix = match ns.to_ascii_uppercase().as_str() {
         "CHEBI" => "CHEBI",
         "UNIPROT" => "uniprot",
-        "NCBI" => "ncbigene",
+        "NCBI" | "NCBIGENE" => "ncbigene",
         "GO" => "GO",
         "RHEA" => "RHEA",
         "PUBMED" => "pubmed",
