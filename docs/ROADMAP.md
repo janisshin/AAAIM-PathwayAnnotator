@@ -2,7 +2,7 @@
 
 **Version 1.7 · 2026-12-30**
 
-The Project Maintainer approved the scope in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) and architecture in [D014](DECISIONS.md#d014-gui-integration-architecture). Gates 1–3 and Phase 4A are closed. Phase 4B is submitted for independent source review and manual approval. Phase 4C–4F require separate implementation authorization. [Project status](PROJECT_STATUS.md) · [Phase 4A closure](reports/phase_4a_report.md#phase-4a-closure) · [Phase 4B report](reports/phase_4b_report.md)
+The Project Maintainer approved the scope in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) and architecture in [D014](DECISIONS.md#d014-gui-integration-architecture). Gates 1–3 and Phase 4A are closed. Phase 4B remains open. Phase 4B.3 annotation provenance is submitted for independent source review and manual approval. Phase 4C–4F require separate implementation authorization. [Project status](PROJECT_STATUS.md) · [Phase 4A closure](reports/phase_4a_report.md#phase-4a-closure) · [Phase 4B report](reports/phase_4b_report.md) · [Phase 4B.3 report](reports/phase_4b_3_report.md)
 
 ## 1. Purpose and scope
 
@@ -70,7 +70,12 @@ Use saved AAAIM outputs or cleared fixtures to build the smallest useful Pathway
 Approved implementation sequence:
 
 - **Phase 4A — Model import and session management.** Closed following manual approval and independent source review. [Closure](reports/phase_4a_report.md#phase-4a-closure)
-- **Phase 4B — Live species annotation.** Checkpoint submitted for review, including isolated offline pin interoperability. [Report](reports/phase_4b_report.md)
+- **Phase 4B — Live species annotation.** Open. Isolated offline pin interoperability is accepted for continued Phase 4B work. [Report](reports/phase_4b_report.md)
+  - **4B.3 — Annotation provenance.** Submitted for review. [Report](reports/phase_4b_3_report.md)
+  - **4B.4 — Local LLM integration.** Not started.
+  - **4B.5 — End-to-end local inference verification.** Not started.
+  - **Gate 4B — Maintainer approval and closure.** Pending.
+  - Upstream identifiers.org URI compatibility remains separately managed in the original AAAIM repository.
 - **Phase 4C — Working-model annotation application, manual editing, and undo/redo.**
 - **Phase 4D — Live reaction annotation and reviewed species evidence handoff.**
 - **Phase 4E — Safe annotated-model export.**

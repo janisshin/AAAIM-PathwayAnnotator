@@ -250,7 +250,9 @@ def test_open_sbml_replaces_session_and_discards_late_review_response(bridge_url
                     await playwright.expect(reaction.locator(".arrow")).to_contain_text("⇌")
                     await reaction.get_by_role("button", name="2.5 Synthetic substrate").click()
                     await reaction.get_by_role("button", name="Show in Molecules list").click()
-                    await playwright.expect(row(page, "S_IN").locator(".details")).to_contain_text("AAAIM annotation not run")
+                    await playwright.expect(row(page, "S_IN").locator(".row .source")).to_have_text("Existing model")
+                    await playwright.expect(row(page, "S_IN").locator(".details")).to_contain_text("Existing model annotations")
+                    await playwright.expect(row(page, "S_IN").locator(".details")).to_contain_text("Annotation has not been run.")
 
                     await upload(b"This is not SBML.")
                     await playwright.expect(log.last).to_contain_text("Model import failed. Could not read")
@@ -312,15 +314,19 @@ def test_identity_progress_uses_qualifier_family_and_scope(bridge_url):
                 await page.goto(bridge_url)
                 await playwright.expect(page.locator(".progress").first).to_contain_text("1 of 4 identified")
                 await playwright.expect(row(page, "S_IN").locator(".row")).to_contain_text("Identified as CHEBI:17234")
+                await playwright.expect(row(page, "S_IN").locator(".row .source")).to_have_text("Existing model")
                 await row(page, "S_IN").get_by_role("button", name="Details").click()
                 await playwright.expect(row(page, "S_IN").locator(".details")).to_contain_text("PUBMED:12345")
+                await playwright.expect(row(page, "S_IN").locator(".details")).to_contain_text("Existing model annotations")
                 await page.get_by_role("button", name="Not run", exact=True).click()
                 for sid, annotation in (
                     ("S_OUT", "isDescribedBy"), ("S_MOD", "bqmodel:is"), ("S_PART", "component subunit_a"),
                 ):
                     await playwright.expect(row(page, sid).locator(".row")).to_contain_text("Not run")
+                    await playwright.expect(row(page, sid).locator(".row .source")).to_have_text("—")
                     await row(page, sid).get_by_role("button", name="Details").click()
                     await playwright.expect(row(page, sid).locator(".details")).to_contain_text(annotation)
+                    await playwright.expect(row(page, sid).locator(".details")).to_contain_text("Annotation has not been run.")
                 await page.get_by_role("button", name="Identified", exact=True).click()
                 await playwright.expect(page.locator("li.item")).to_have_count(1)
                 await playwright.expect(row(page, "S_IN")).to_be_visible()
@@ -501,6 +507,9 @@ def test_live_species_toolbar_cancellation_retry_and_review(bridge_url, species_
                 await playwright.expect(status).to_contain_text("Completed")
                 await playwright.expect(page.get_by_role("button", name="Show log")).to_be_visible()
                 await page.get_by_role("tab", name="Molecules").click()
+                await playwright.expect(page.locator(".molecules-head")).to_contain_text("Annotation source")
+                await playwright.expect(row(page, "S_IN").locator(".row .source")).to_have_text("Existing model + AAAIM")
+                await playwright.expect(row(page, "S_OUT").locator(".row .source")).to_have_text("AAAIM")
                 await row(page, "S_OUT").get_by_role("button", name="Details").click()
                 details = row(page, "S_OUT").locator(".details")
                 await playwright.expect(details).to_contain_text("Synthetic gene component")
@@ -520,6 +529,63 @@ def test_live_species_toolbar_cancellation_retry_and_review(bridge_url, species_
                 assert len(species_workers) == 2
             finally:
                 bridge.SESSION.shutdown_species()
+                await browser.close()
+
+    asyncio.run(check())
+
+
+def test_annotation_source_column_and_details_provenance(bridge_url):
+    source = (Path(__file__).resolve().parents[1] / "fixtures" / "synthetic_phase4a_model.xml").read_bytes()
+
+    async def check():
+        async with playwright.async_playwright() as api:
+            browser = await launch_browser(api)
+            try:
+                page = await browser.new_page()
+                await page.goto(bridge_url)
+                await playwright.expect(page.locator(".molecules-head")).to_contain_text("Annotation source")
+                await playwright.expect(page.locator(".molecules-head .source")).to_have_attribute(
+                    "title",
+                    "Existing model means a whole-entity biological identity already present in the imported model. AAAIM means proposals currently available for review. It does not mean an annotation has been applied to the model.",
+                )
+                await playwright.expect(row(page, "GLC").locator(".row .source")).to_have_text("Existing model + AAAIM")
+                await playwright.expect(row(page, "LAC").locator(".row .source")).to_have_text("Existing model")
+                await playwright.expect(row(page, "TP53").locator(".row .source")).to_have_text("AAAIM")
+                await playwright.expect(row(page, "UNK").locator(".row .source")).to_have_text("—")
+                await row(page, "LAC").get_by_role("button", name="Details").click()
+                lactate = row(page, "LAC").locator(".details")
+                await playwright.expect(lactate).to_contain_text("Existing model annotations")
+                await playwright.expect(lactate).to_contain_text("CHEBI:24996")
+                await playwright.expect(lactate).to_contain_text(
+                    "No new candidates found. Existing model annotation retained."
+                )
+                await playwright.expect(lactate).not_to_contain_text("Annotation failed technically")
+                await playwright.expect(page.locator(".progress").first).to_contain_text("2 of 7 identified")
+                await row(page, "TP53").locator(".row").get_by_role("button", name="Reject").click()
+                await playwright.expect(row(page, "TP53").locator(".row .source")).to_have_text("—")
+                await page.get_by_role("button", name="No suggestion", exact=True).click()
+                await row(page, "TP53").get_by_role("button", name="Details").click()
+                await row(page, "TP53").get_by_role("button", name="Restore").click()
+                await page.get_by_role("button", name="All", exact=True).click()
+                await playwright.expect(row(page, "TP53").locator(".row .source")).to_have_text("AAAIM")
+
+                page.once("dialog", lambda dialog: dialog.accept())
+                await page.get_by_label("Open model").set_input_files({
+                    "name": "model.xml", "mimeType": "application/xml", "buffer": source,
+                })
+                await playwright.expect(page.locator(".file")).to_contain_text("Synthetic import model")
+                await playwright.expect(row(page, "S_IN").locator(".row .source")).to_have_text("Existing model")
+                await playwright.expect(row(page, "S_OUT").locator(".row .source")).to_have_text("—")
+                await row(page, "S_OUT").get_by_role("button", name="Details").click()
+                await playwright.expect(row(page, "S_OUT").locator(".details")).to_contain_text(
+                    "Annotation has not been run."
+                )
+                await row(page, "S_IN").get_by_role("button", name="Details").click()
+                details = row(page, "S_IN").locator(".details")
+                await playwright.expect(details).to_contain_text("originated from the imported SBML")
+                await playwright.expect(details).to_contain_text("CHEBI:17234")
+                await playwright.expect(details).to_contain_text("Annotation has not been run.")
+            finally:
                 await browser.close()
 
     asyncio.run(check())

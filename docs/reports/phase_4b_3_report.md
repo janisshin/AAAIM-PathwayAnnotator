@@ -1,0 +1,87 @@
+# Phase 4B.3 — Annotation provenance
+
+**Submitted for independent source review and Project Maintainer approval. Phase 4B remains open.** This checkpoint changes GUI presentation only. It distinguishes existing model annotations from AAAIM recommendations without changing engine status, the interchange contract, or the imported SBML. [Authorization](../prompts/phase_4b_3.md) · [Phase 4B report](phase_4b_report.md)
+
+Starting checkpoint: [`130417c8dda38d45dae80d219bd86edba45e4811`](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/130417c8dda38d45dae80d219bd86edba45e4811) on `phase/4b-live-species-annotation`.
+
+## GUI changes
+
+The Molecules list now includes an **Annotation source** column. The column uses the existing row layout. A header row labels Molecule, SId, Annotation source and Status. The source header and each source value carry the same explanatory tooltip: existing model means a whole-entity biological identity already present in the imported model; AAAIM means proposals currently available for review and does not mean an annotation has been applied to the model.
+
+Details now separates **Existing model annotations** from **AAAIM recommendations**. Imported sessions state that those annotations originated from the imported SBML and that their presence is not AAAIM scientific validation. Saved-output sessions state that the annotations were already recorded on the model element. Existing identifiers, links, qualifiers, scope and component metadata remain visible.
+
+AAAIM Details messages:
+
+| Case | Presentation |
+| --- | --- |
+| Inference has not been run | Annotation has not been run. |
+| Inference completed with no new candidates and no whole-entity identity | No new candidates found. |
+| Inference completed with no new candidates and a whole-entity identity already present | No new candidates found. Existing model annotation retained. |
+| Recommendations or alternatives currently available | Existing candidate review interface |
+| Abstention, technical failure, structural exclusion, unsupported | Previous distinct explanations retained |
+
+Overview categories, counts, filters, the five-candidate preview, review controls and navigation are unchanged.
+
+## Annotation source derivation
+
+Annotation source is independent of overview status.
+
+| Existing whole-entity identity | Currently available AAAIM proposals | Annotation source |
+| --- | --- | --- |
+| Yes | No | Existing model |
+| No | Yes | AAAIM |
+| Yes | Yes | Existing model + AAAIM |
+| No | No | — |
+
+A whole-entity identity uses the existing Identified rule: biological `is`, whole-entity scope, and no component fields. Bibliographic `isDescribedBy`, model-qualified and component-only annotations do not count. Rejected proposals are not currently available. Restoring a rejected proposal makes AAAIM available again.
+
+## Existing-only annotations
+
+The pinned offline `S_LAC` case retains `CHEBI:24996`, overview Identified, Annotation source **Existing model**, and the Details explanation **No new candidates found. Existing model annotation retained.** The underlying engine status remains `no_candidate`, and the `original only` plus empty unmatched source rows are unchanged.
+
+Historical saved-output lactate, which has only an `original only` row and engine status `unavailable`, uses the same user-facing source and explanation. The GUI does not claim that inference failed or that no annotation exists.
+
+No new engine status or contract version was introduced. Presentation-layer changes were sufficient.
+
+## Scientific semantics
+
+The original imported SBML is not modified. AAAIM recommendations are not applied to the model. AAAIM scientific algorithms, the pinned checkout and identifiers.org URI collection were not changed. The upstream URI compatibility fix remains separately managed work. No provider call was made.
+
+## Changed files
+
+- `frontend/src/main.rs`
+- `frontend/style.css`
+- `companion/review_view.py`
+- `tests/test_annotation_provenance.py`
+- `tests/test_review_browser.py`
+- `tests/test_pinned_species_interop.py`
+- `docs/prompts/phase_4b_3.md`
+- `docs/reports/phase_4b_3_report.md`
+- `docs/reports/phase_4b_report.md`
+- `docs/PROJECT_STATUS.md`
+- `docs/ROADMAP.md`
+
+## Automated verification
+
+- Non-browser suite excluding the three pinned interoperability tests: **80 passed**.
+- Pinned offline interoperability tests, including `S_LAC` provenance assertions: **3 passed**.
+- Browser regressions, including the new Annotation source and Details test: **7 passed**.
+- Offline frontend release build: **passed** with `trunk build --release --offline`.
+
+The default Windows pytest temporary directory can still deny access. These runs used a writable `--basetemp` under `.local`.
+
+## Known limitations
+
+- Browser rendering of a live pinned worker result was not required for this presentation checkpoint. The pinned interoperability tests assert the `S_LAC` engine result and the Python presentation helpers. The browser test covers the saved-output historical `original only` case and imported Not-run presentation.
+- Annotation source is shown on Molecules only. Reactions keep the previous row layout.
+- Colon-form identifiers.org CHEBI URIs remain an upstream AAAIM collection issue and were not changed here.
+
+## Manual GUI review
+
+Use the already-built frontend. Start the local bridge with `python -m companion.bridge` and open `http://127.0.0.1:8765/`.
+
+1. On the saved-output Molecules list, confirm Annotation source values: `GLC` Existing model + AAAIM, `LAC` Existing model, `TP53` AAAIM, `UNK` —.
+2. Open `LAC` Details. Confirm Existing model annotations include `CHEBI:24996`, and AAAIM recommendations say no new candidates were found and the existing model annotation was retained.
+3. Reject the `TP53` recommendation and confirm its source becomes —. Restore it and confirm the source returns to AAAIM.
+4. Import `fixtures/synthetic_phase4a_model.xml`. Confirm `S_IN` is Existing model and Details say annotation has not been run. Confirm `S_OUT` source is —.
+5. Overview counts and filters should match the previous checkpoint.

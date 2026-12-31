@@ -147,6 +147,71 @@ def display_candidates(
     return displayed
 
 
+ANNOTATION_SOURCE_HELP = (
+    "Existing model means a whole-entity biological identity already present in the "
+    "imported model. AAAIM means proposals currently available for review. It does not "
+    "mean an annotation has been applied to the model."
+)
+
+
+def available_aaaim_proposals(document: Mapping[str, Any], element: Mapping[str, Any]) -> bool:
+    """Return True when a non-rejected AAAIM recommendation or alternative remains."""
+    for proposal in engine_proposals(element):
+        proposal_id = str(proposal.get("proposal_id") or "")
+        if latest_proposal_state(document, element, proposal_id) != "rejected":
+            return True
+    return False
+
+
+def annotation_source(document: Mapping[str, Any], element: Mapping[str, Any]) -> str:
+    """Derive the Molecules Annotation source label.
+
+    Provenance is independent of overview status. Existing model requires a
+    whole-entity biological identity. AAAIM reports currently available
+    proposals, not an annotation already applied to the model.
+    """
+    existing = identification_annotation(element) is not None
+    aaaim = available_aaaim_proposals(document, element)
+    if existing and aaaim:
+        return "Existing model + AAAIM"
+    if existing:
+        return "Existing model"
+    if aaaim:
+        return "AAAIM"
+    return "—"
+
+
+def aaaim_details_message(
+    document: Mapping[str, Any],
+    element: Mapping[str, Any],
+    *,
+    imported: bool,
+) -> Optional[str]:
+    """Return the Details explanation when candidates are not being listed."""
+    if imported and "engine_result" not in element:
+        return "Annotation has not been run."
+    status = (element.get("engine_result") or {}).get("status") or "unavailable"
+    existing = identification_annotation(element) is not None
+    if status == "abstention":
+        return (
+            "AAAIM abstained. Ranked alternatives, if supplied, are not "
+            "engine-endorsed recommendations."
+        )
+    if status == "structural_exclusion":
+        return "This element was structurally excluded. This is not a successful annotation."
+    if status == "technical_failure":
+        return "Annotation failed technically. No recommendation is available."
+    if status == "unsupported":
+        return "The saved result uses an unsupported status."
+    if available_aaaim_proposals(document, element):
+        return None
+    if status == "unavailable" and not existing:
+        return "No saved result is available for this element."
+    if existing:
+        return "No new candidates found. Existing model annotation retained."
+    return "No new candidates found."
+
+
 def identification_annotation(element: Mapping[str, Any]) -> Optional[Mapping[str, Any]]:
     """Mirror the frontend's whole-entity biological identity assertion check."""
     for annotation in element.get("existing_annotations") or []:

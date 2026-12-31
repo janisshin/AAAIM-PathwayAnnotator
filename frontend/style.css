@@ -177,11 +177,19 @@ label.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 
 /* Items */
 ul.items { list-style: none; margin: 0; padding: 0; }
+.molecules-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  padding: 4px 12px 8px; color: var(--muted); font-size: 13px;
+}
+.molecules-head .name { font-weight: 600; min-width: 8rem; }
+.molecules-head .id { font-family: ui-monospace, monospace; }
+.molecules-head .what { margin-left: auto; }
 .item { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; }
 .item.open { border-color: var(--accent); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; cursor: pointer; }
 .row .name { font-weight: 600; }
 .row .id { color: var(--muted); font-size: 13px; font-family: ui-monospace, monospace; }
+.row .source, .molecules-head .source { color: var(--muted); font-size: 13px; }
 .row .what { margin-left: auto; }
 .row .accept { margin-left: 4px; }
 .row:hover { background: var(--chip-bg); border-radius: 8px; }

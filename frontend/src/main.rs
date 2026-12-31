@@ -338,6 +338,19 @@ fn ItemList() -> impl IntoView {
     };
     view! {
         {back}
+        <Show when=move || ctx.tab.get() == Tab::Molecules>
+            <div class="molecules-head" role="row">
+                <span class="name">"Molecule"</span>
+                <span class="id">"SId"</span>
+                <span
+                    class="source"
+                    title="Existing model means a whole-entity biological identity already present in the imported model. AAAIM means proposals currently available for review. It does not mean an annotation has been applied to the model."
+                >
+                    "Annotation source"
+                </span>
+                <span class="what">"Status"</span>
+            </div>
+        </Show>
         <ul class="items">
             <For
                 each=items
@@ -375,6 +388,8 @@ fn Item(item: Value) -> impl IntoView {
     let sid_show = sid.clone();
     let kind_dot = kind.clone();
     let sid_dot = sid.clone();
+    let kind_source = kind.clone();
+    let sid_source = sid.clone();
     let item_eq = item.clone();
     let item_what = item.clone();
     view! {
@@ -392,6 +407,15 @@ fn Item(item: Value) -> impl IntoView {
                 }></span>
                 <span class="name">{display_name(&item)}</span>
                 <span class="id">{text(&item["identity"], "sid")}</span>
+                {(!is_reaction).then(|| view! {
+                    <span class="source" title="Existing model means a whole-entity biological identity already present in the imported model. AAAIM means proposals currently available for review. It does not mean an annotation has been applied to the model.">
+                        {move || {
+                            let Some(doc) = ctx.document.get() else { return "—".to_string() };
+                            let Some(current) = find_element(&doc, &kind_source, &sid_source) else { return "—".to_string() };
+                            annotation_source(&doc, current)
+                        }}
+                    </span>
+                })}
                 {move || row_what(ctx, &item_what)}
                 <button
                     class="disclose"
@@ -704,26 +728,15 @@ fn Details(kind: String, sid: String) -> impl IntoView {
                     </p>
                     {if imported_model(&doc) {
                         view! {
-                            <h4>"Existing annotations"</h4>
+                            <h4>"Existing model annotations"</h4>
+                            <p class="muted">"These annotations originated from the imported SBML. Their presence does not mean AAAIM has scientifically validated them."</p>
                             {annotation_list(item.get("existing_annotations"), true)}
-                            {if item.get("engine_result").is_some() {
-                                view! {
-                                    {status_note(&engine_status(&item))}
-                                    <h4>"Suggestions"</h4>
-                                    {suggestions_panel(&doc, &item, ctx)}
-                                    {rejected_panel(&doc, &item, ctx)}
-                                }.into_any()
-                            } else {
-                                view! { <p class="muted">"AAAIM annotation not run."</p> }.into_any()
-                            }}
+                            {aaaim_details(&doc, &item, ctx)}
                         }.into_any()
                     } else {
                         view! {
-                            {status_note(&engine_status(&item))}
                             <AnnotationEditor item=item.clone()/>
-                            <h4>"Suggestions"</h4>
-                            {suggestions_panel(&doc, &item, ctx)}
-                            {rejected_panel(&doc, &item, ctx)}
+                            {aaaim_details(&doc, &item, ctx)}
                         }.into_any()
                     }}
                 }.into_any()
@@ -743,7 +756,8 @@ fn AnnotationEditor(item: Value) -> impl IntoView {
     let item_add = item.clone();
     view! {
         <div class="annotation">
-            <h4>"Annotation"</h4>
+            <h4>"Existing model annotations"</h4>
+            <p class="muted">"These annotations were already recorded on the model element. They are distinct from AAAIM recommendations."</p>
             <ul class="terms edit">
                 {existing.into_iter().map(|annotation| {
                     let url = annotation_url(&annotation).unwrap_or_default();
@@ -828,6 +842,34 @@ fn AnnotationEditor(item: Value) -> impl IntoView {
             </p>
         </div>
     }
+}
+
+fn aaaim_details(doc: &Value, item: &Value, ctx: Ctx) -> AnyView {
+    let imported = imported_model(doc);
+    if imported && item.get("engine_result").is_none() {
+        return view! {
+            <h4>"AAAIM recommendations"</h4>
+            <p class="muted">"Annotation has not been run."</p>
+        }.into_any();
+    }
+    let message = aaaim_details_message(doc, item, imported);
+    view! {
+        <h4>"AAAIM recommendations"</h4>
+        {match message {
+            Some(text) => view! { <p class="muted">{text}</p> }.into_any(),
+            None => ().into_any(),
+        }}
+        {if message.is_none() || available_aaaim_proposals(doc, item) {
+            view! {
+                <h4>"Suggestions"</h4>
+                {suggestions_panel(doc, item, ctx)}
+            }.into_any()
+        } else {
+            ().into_any()
+        }}
+        {rejected_panel(doc, item, ctx)}
+    }
+    .into_any()
 }
 
 fn suggestions_panel(doc: &Value, item: &Value, ctx: Ctx) -> AnyView {
@@ -939,7 +981,8 @@ fn Help() -> impl IntoView {
                 </p>
                 <h4>"A good way to work"</h4>
                 <ol>
-                    <li>"Open Details to inspect an element’s existing annotation, AAAIM recommendation and ranked alternatives."</li>
+                    <li>"Open Details to inspect existing model annotations separately from AAAIM recommendations and ranked alternatives."</li>
+                    <li>"Annotation source reports whether a whole-entity identity already exists, whether AAAIM proposals are currently available, both, or neither. AAAIM in that column does not mean an annotation has been applied to the model."</li>
                     <li>"Follow a database link to check the supplied identifier. This prototype does not search external databases."</li>
                     <li>"Accept or Reject a candidate, or record a manual Add/Remove. These actions record review decisions only."</li>
                     <li>"Restore a rejected candidate if it should be considered again."</li>
@@ -947,7 +990,7 @@ fn Help() -> impl IntoView {
                 </ol>
                 <h4>"Summary categories"</h4>
                 <ul>
-                    <li><b>"Identified"</b>": the model already has an annotation. Accepting a recommendation does not mark the model as annotated."</li>
+                    <li><b>"Identified"</b>": the model already has a whole-entity biological identity. Accepting a recommendation does not mark the model as annotated, and presence in the imported model is not AAAIM validation."</li>
                     <li><b>"Suggested"</b>": AAAIM supplied a recommendation that is still available for review."</li>
                     <li><b>"Abstained"</b>": AAAIM did not endorse a recommendation. Ranked alternatives may still be shown."</li>
                     <li><b>"No candidate"</b>": no remaining candidate is available."</li>
@@ -1051,6 +1094,57 @@ fn display_candidates(document: &Value, element: &Value) -> Vec<Displayed> {
         }
     }
     displayed
+}
+
+fn available_aaaim_proposals(document: &Value, element: &Value) -> bool {
+    engine_proposals(element).into_iter().any(|proposal| {
+        latest_proposal_state(document, element, &text(&proposal, "proposal_id")).as_deref() != Some("rejected")
+    })
+}
+
+fn annotation_source(document: &Value, element: &Value) -> String {
+    let existing = identification_annotation(element).is_some();
+    let aaaim = available_aaaim_proposals(document, element);
+    match (existing, aaaim) {
+        (true, true) => "Existing model + AAAIM".into(),
+        (true, false) => "Existing model".into(),
+        (false, true) => "AAAIM".into(),
+        (false, false) => "—".into(),
+    }
+}
+
+fn aaaim_details_message(document: &Value, element: &Value, imported: bool) -> Option<&'static str> {
+    if imported && element.get("engine_result").is_none() {
+        return Some("Annotation has not been run.");
+    }
+    let status = engine_status(element);
+    let existing = identification_annotation(element).is_some();
+    match status.as_str() {
+        "abstention" => {
+            return Some("AAAIM abstained. Ranked alternatives, if supplied, are not engine-endorsed recommendations.");
+        }
+        "structural_exclusion" => {
+            return Some("This element was structurally excluded. This is not a successful annotation.");
+        }
+        "technical_failure" => {
+            return Some("Annotation failed technically. No recommendation is available.");
+        }
+        "unsupported" => {
+            return Some("The saved result uses an unsupported status.");
+        }
+        _ => {}
+    }
+    if available_aaaim_proposals(document, element) {
+        return None;
+    }
+    if status == "unavailable" && !existing {
+        return Some("No saved result is available for this element.");
+    }
+    if existing {
+        Some("No new candidates found. Existing model annotation retained.")
+    } else {
+        Some("No new candidates found.")
+    }
 }
 
 fn identification_annotation(element: &Value) -> Option<&Value> {
@@ -1651,18 +1745,6 @@ fn status_label(status: &str) -> &'static str {
         "unavailable" => "Unavailable result",
         "unsupported" => "Unsupported status",
         _ => "Unavailable result",
-    }
-}
-
-fn status_note(status: &str) -> AnyView {
-    match status {
-        "abstention" => view! { <p class="muted">"AAAIM abstained. Ranked alternatives, if supplied, are not engine-endorsed recommendations."</p> }.into_any(),
-        "structural_exclusion" => view! { <p class="muted">"This element was structurally excluded. This is not a successful annotation."</p> }.into_any(),
-        "no_candidate" => view! { <p class="muted">"No candidate was returned."</p> }.into_any(),
-        "technical_failure" => view! { <p class="muted">"Annotation failed technically. No recommendation is available."</p> }.into_any(),
-        "unavailable" => view! { <p class="muted">"No saved result is available for this element."</p> }.into_any(),
-        "unsupported" => view! { <p class="muted">"The saved result uses an unsupported status."</p> }.into_any(),
-        _ => ().into_any(),
     }
 }
 

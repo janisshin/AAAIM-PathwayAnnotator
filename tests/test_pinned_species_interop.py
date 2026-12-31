@@ -17,7 +17,7 @@ import pytest
 
 from companion.bridge import ReviewSession
 from companion.contract import find_element
-from companion.review_view import summary_category
+from companion.review_view import aaaim_details_message, annotation_source, summary_category
 from companion.species_run import AAAIM_PIN, checkout_path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -172,6 +172,13 @@ def test_pinned_worker_translates_real_species_outcomes(offline_provider_mock, m
         assert "original only" in (existing_only["engine_result"].get("source_statuses") or [])
         assert existing_only["engine_result"]["status"] == "no_candidate"
         assert summary_category(completed, existing_only) == "identified"
+        assert annotation_source(completed, existing_only) == "Existing model"
+        assert (
+            aaaim_details_message(completed, existing_only, imported=True)
+            == "No new candidates found. Existing model annotation retained."
+        )
+        assert annotation_source(completed, glucose) == "Existing model + AAAIM"
+        assert annotation_source(completed, unmatched) == "—"
 
         complex_element = find_element(completed, sid="S_CPLX", element_kind="species")
         scopes = {
@@ -187,6 +194,7 @@ def test_pinned_worker_translates_real_species_outcomes(offline_provider_mock, m
         assert "gene" in component_types
         assert "chemical" in component_types
         assert summary_category(completed, complex_element) == "suggested"
+        assert annotation_source(completed, complex_element) == "AAAIM"
 
         reaction = find_element(completed, sid="R_KEEP", element_kind="reaction")
         assert "engine_result" not in reaction
