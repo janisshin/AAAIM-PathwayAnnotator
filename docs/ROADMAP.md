@@ -1,8 +1,8 @@
 # AAAIM-PathwayAnnotator roadmap
 
-**Version 1.6 · 2026-12-30**
+**Version 1.7 · 2026-12-30**
 
-The Project Maintainer approved the scope revision in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) and the GUI integration architecture in [D014](DECISIONS.md#d014-gui-integration-architecture). Phase 1 was independently accepted and Gate 1 approved. Phase 2A was independently accepted and Gate 2 approved. The Project Maintainer granted manual Gate 3 approval. Formal closure awaits independent verification of the published correction for review-state synchronization. Phase 4 requires separate approval of its implementation plan. [Project status](PROJECT_STATUS.md) · [Architecture report](reports/phase_1_report.md) · [Interchange contract](interchange_contract.md) · [Phase 3 verification](reports/phase_3_revision_report.md#11-corrective-checkpoint)
+The Project Maintainer approved the scope in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) and architecture in [D014](DECISIONS.md#d014-gui-integration-architecture). Gates 1–3 are closed. Phase 4 follows the approved sequence below. Only Phase 4A is authorized for implementation. [Project status](PROJECT_STATUS.md) · [Gate 3 closure](reports/phase_3_revision_report.md#12-gate-3-closure)
 
 ## 1. Purpose and scope
 
@@ -63,9 +63,20 @@ Use saved AAAIM outputs or cleared fixtures to build the smallest useful Pathway
 
 **Deliverable** — A working review prototype that operates on saved outputs independently of live inference.
 
-**Gate 3** — Manual approval granted. Formal closure awaits independent verification of the correction for overlapping review actions. [Phase 3 report](reports/phase_3_report.md) · [Technical review](reports/phase_3_revision_report.md#10-independent-technical-review) · [Corrective checkpoint](reports/phase_3_revision_report.md#11-corrective-checkpoint)
+**Gate 3** — Closed following Project Maintainer manual approval and independent source-level review of the corrective checkpoint. [Gate 3 closure](reports/phase_3_revision_report.md#12-gate-3-closure)
 
 ### Phase 4 — Live AAAIM integration
+
+Approved implementation sequence:
+
+- **Phase 4A — Model import and session management.**
+- **Phase 4B — Live species annotation.**
+- **Phase 4C — Working-model annotation application, manual editing, and undo/redo.**
+- **Phase 4D — Live reaction annotation and reviewed species evidence handoff.**
+- **Phase 4E — Safe annotated-model export.**
+- **Phase 4F — Compartments and Model tabs.**
+
+Online database search is a future curation milestone. Bulk high-confidence acceptance requires an independently approved AAAIM confidence policy.
 
 Connect the prototype to AAAIM. Support model import, species and reaction annotation, configuration and provider selection, progress and cancellation, error reporting and recovery, review and acceptance, and annotated-model export. Define how accepted or corrected species identities are supplied to the downstream reaction workflow.
 
@@ -194,3 +205,5 @@ Roadmap v1.4 records Phase 2A acceptance, Gate 2 approval, and the Phase 3 saved
 Roadmap v1.5 records the approved Phase 3 GUI revisions and the deferred completed-application features. Gate 3 remains unapproved. Phase 4 remains unauthorized. [Phase 3 revision report](reports/phase_3_revision_report.md)
 
 Roadmap v1.6 records the Project Maintainer’s manual approval and the outstanding Gate 3 technical finding. It defines annotation progress relative to the working model and adds verification requirements for model application and saving. [Annotation progress](#save-annotated-model) · [Technical review](reports/phase_3_revision_report.md#10-independent-technical-review)
+
+Roadmap v1.7 records Gate 3 closure and the approved Phase 4 sequence. [Gate 3 closure](reports/phase_3_revision_report.md#12-gate-3-closure)

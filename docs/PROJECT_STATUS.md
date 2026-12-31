@@ -1,10 +1,10 @@
 # Project status
 
-The extension under development uses **AAAIM as its sole computational annotation engine**. It adapts PathwayAnnotator’s graphical model presentation and review, acceptance, rejection and editing workflows. Standalone AAAIM remains independent. [Roadmap v1.6](ROADMAP.md) · [Approved D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) · [Approved D014](DECISIONS.md#d014-gui-integration-architecture) · [Companion repository](https://github.com/janisshin/AAAIM-PathwayAnnotator)
+The extension under development uses **AAAIM as its sole computational annotation engine**. It adapts PathwayAnnotator’s graphical model presentation and review, acceptance, rejection and editing workflows. Standalone AAAIM remains independent. [Roadmap v1.7](ROADMAP.md) · [Approved D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) · [Approved D014](DECISIONS.md#d014-gui-integration-architecture) · [Companion repository](https://github.com/janisshin/AAAIM-PathwayAnnotator)
 
 ## Current phase
 
-**The Project Maintainer granted manual Gate 3 approval for the revised Phase 3 prototype.** The correction for stale GUI state passed the Execution Agent’s browser regression and awaits independent verification. Formal closure remains pending. Phase 4 implementation awaits closure and separate approval of the implementation plan. [Phase 3 prompt](prompts/phase_3.md) · [Interchange contract](interchange_contract.md) · [Technical review](reports/phase_3_revision_report.md#10-independent-technical-review) · [Corrective checkpoint](reports/phase_3_revision_report.md#11-corrective-checkpoint) · [Gate 3](ROADMAP.md#phase-3--gui-review-prototype)
+**Gate 3 is closed. Phase 4A is authorized.** The Project Maintainer approved the revised interface manually, and the Scientific and Technical Reviewer reviewed the published correction at source level. Later Phase 4 checkpoints require separate authorization. [Gate 3 closure](reports/phase_3_revision_report.md#12-gate-3-closure) · [Phase 4 sequence](ROADMAP.md#phase-4--live-aaaim-integration)
 
 The prototype reviews synthetic saved AAAIM interchange results. Live AAAIM integration and SBML export fidelity remain unverified. Deferred completed-application features are recorded on the roadmap and were not implemented in this revision cycle.
 

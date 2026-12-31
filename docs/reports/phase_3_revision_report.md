@@ -1,6 +1,6 @@
 # Phase 3 GUI revision report
 
-[Phase 3 report](phase_3_report.md) · [Roadmap v1.6](../ROADMAP.md) · [Contract](../interchange_contract.md) · [Project status](../PROJECT_STATUS.md)
+[Phase 3 report](phase_3_report.md) · [Roadmap v1.7](../ROADMAP.md) · [Contract](../interchange_contract.md) · [Project status](../PROJECT_STATUS.md)
 
 ## 1. Summary
 
@@ -124,7 +124,7 @@ Compatibility: readers that ignore unknown optional fields continue to accept `1
 
 ## 9. Status
 
-The Project Maintainer completed manual review, approved the revised design, and granted manual Gate 3 approval. **Formal Gate 3 closure awaits independent verification of the corrective checkpoint.** Phase 4 awaits closure and separate plan approval.
+The Project Maintainer completed manual review, approved the revised design, and granted manual Gate 3 approval. Gate 3 subsequently closed after the independent source review recorded below.
 
 ## 10. Independent technical review
 
@@ -149,4 +149,8 @@ The deterministic race regression holds the first response until the browser dis
 - **51 passed, 0 failed**, including two browser tests. Run `py -3.12 -m pytest -p no:cacheprovider tests/test_review_view.py tests/test_interchange_contract.py tests/test_bridge.py tests/test_review_browser.py -q` after building the frontend. Browser tests use Playwright Chromium. Set `AAAIM_TEST_BROWSER` to use an existing Chromium-based executable, as this verification did with Edge.
 - **Release build passed** with `trunk build --release --offline` and the cached wasm-bindgen and wasm-opt binaries.
 
-The prototype keeps its ledger in memory. Reload the GUI after restarting the bridge. Separate open tabs receive updates through their requests. Live inference, working-model annotation application, guarded saving and undo/redo remain deferred. Gate 3 stays open for independent verification of the published correction.
+The prototype keeps its ledger in memory. Reload the GUI after restarting the bridge. Separate open tabs receive updates through their requests. Live inference, working-model annotation application, guarded saving and undo/redo remain deferred.
+
+## 12. Gate 3 closure
+
+**Gate 3 is closed.** The Project Maintainer granted manual approval of the revised GUI. The Scientific and Technical Reviewer independently reviewed the published correction at source level. The corrective checkpoint branch head was verified as `05ff7d6c0b936aa0762526748c235301ca9e40d0` before this closure record. The 51 automated tests, release build and browser checks in section 11 were previously reported by the Execution Agent. The independent review was source-level. [Reviewed corrective checkpoint](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/05ff7d6c0b936aa0762526748c235301ca9e40d0)
