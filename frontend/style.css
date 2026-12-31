@@ -140,6 +140,15 @@ label.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .seg.high { background: var(--high); }
 .seg.likely { background: var(--likely); }
 .seg.uncertain { background: var(--uncertain); }
+.seg.abstained { background: var(--likely); }
+.seg.excluded { background: var(--unknown); }
+.seg.error { background: var(--error); }
+.dot.abstained { background: var(--likely); }
+.dot.excluded { background: var(--unknown); }
+.dot.error { background: var(--error); }
+.chip.abstained { border-left-color: var(--likely); }
+.chip.excluded { border-left-color: var(--unknown); }
+.chip.error { border-left-color: var(--error); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 4px; }
 

@@ -325,6 +325,11 @@ def validate_review_decision(
         raise ContractError(
             "engine-derived acceptance or rejection requires a proposal_id"
         )
+    if state == "unreviewed" and proposal_id and recorded.get("origin") not in (
+        None,
+        "user_review",
+    ):
+        raise ContractError("restoring a suggestion must remain a user review action")
 
     proposal: Optional[Mapping[str, Any]] = None
     if proposal_id:

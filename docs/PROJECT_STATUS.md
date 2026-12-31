@@ -1,12 +1,12 @@
 # Project status
 
-The extension under development uses **AAAIM as its sole computational annotation engine**. It adapts PathwayAnnotator’s graphical model presentation and review, acceptance, rejection and editing workflows. Standalone AAAIM remains independent. [Roadmap v1.4](ROADMAP.md) · [Approved D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) · [Approved D014](DECISIONS.md#d014-gui-integration-architecture) · [Companion repository](https://github.com/janisshin/AAAIM-PathwayAnnotator)
+The extension under development uses **AAAIM as its sole computational annotation engine**. It adapts PathwayAnnotator’s graphical model presentation and review, acceptance, rejection and editing workflows. Standalone AAAIM remains independent. [Roadmap v1.6](ROADMAP.md) · [Approved D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) · [Approved D014](DECISIONS.md#d014-gui-integration-architecture) · [Companion repository](https://github.com/janisshin/AAAIM-PathwayAnnotator)
 
 ## Current phase
 
-**Phase 2A is accepted and Gate 2 is approved.** The Project Maintainer authorized Phase 3. **Phase 3 is complete and awaiting independent review.** Gate 3 remains unapproved. Phase 4 remains unauthorized. [Phase 2A review](reviews/phase_2a_review.md) · [Phase 3 prompt](prompts/phase_3.md) · [Interchange contract](interchange_contract.md) · [Phase 3 report](reports/phase_3_report.md) · [Gate 3](ROADMAP.md#phase-3--gui-review-prototype)
+**The Project Maintainer granted manual Gate 3 approval for the revised Phase 3 prototype.** Formal closure is pending. Independent technical review reproduced stale GUI state after overlapping review requests. Phase 4 implementation awaits closure and separate approval of the implementation plan. [Phase 3 prompt](prompts/phase_3.md) · [Interchange contract](interchange_contract.md) · [Phase 3 report](reports/phase_3_report.md) · [Technical review](reports/phase_3_revision_report.md#10-independent-technical-review) · [Gate 3](ROADMAP.md#phase-3--gui-review-prototype)
 
-The prototype reviews synthetic saved AAAIM interchange results. Live AAAIM integration and SBML export fidelity remain unverified.
+The prototype reviews synthetic saved AAAIM interchange results. Live AAAIM integration and SBML export fidelity remain unverified. Deferred completed-application features are recorded on the roadmap and were not implemented in this revision cycle.
 
 ## Historical foundation
 
@@ -28,4 +28,4 @@ The former competitive benchmark, engine selection and hybrid workstream is supe
 
 ## Open integration decisions
 
-D014 approves selective PathwayAnnotator view reuse, a local Python service boundary, Python model ownership and saved-output review before live inference. Phase 3 implements that saved-output review prototype against interchange contract 1.2. Live AAAIM jobs, SBML writing, packaging and production service architecture remain later authorized work. Gate 3 has not been approved. [D014](DECISIONS.md#d014-gui-integration-architecture) · [Phase 3 report](reports/phase_3_report.md)
+D014 approves selective PathwayAnnotator view reuse, a local Python service boundary, Python model ownership and saved-output review before live inference. Phase 3 implements the saved-output review prototype against interchange contract 1.2. Live AAAIM jobs, model annotation application and guarded saving, packaging and production service architecture remain deferred. When annotation application is implemented, progress will follow the current working model, and the GUI will distinguish applied annotations from saved annotations. [D014](DECISIONS.md#d014-gui-integration-architecture) · [Annotation progress](ROADMAP.md#save-annotated-model)

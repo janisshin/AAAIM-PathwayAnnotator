@@ -20,9 +20,10 @@ py -3.12 -m companion.bridge
 
 Open `http://127.0.0.1:8765/`. The bridge is loopback-only and serves the existing synthetic fixtures.
 
-- [Roadmap v1.4](docs/ROADMAP.md)
+- [Roadmap v1.6](docs/ROADMAP.md)
 - [Project status and historical evidence](docs/PROJECT_STATUS.md)
 - [Decision log](docs/DECISIONS.md)
 - [Development workflow](docs/WORKFLOW.md)
 - [Interchange contract](docs/interchange_contract.md)
 - [Phase 3 report](docs/reports/phase_3_report.md)
+- [Phase 3 revision report](docs/reports/phase_3_revision_report.md)

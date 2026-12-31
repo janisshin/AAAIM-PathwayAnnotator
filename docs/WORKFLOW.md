@@ -9,12 +9,14 @@
 5. The agent saves the detailed report under [docs/reports](reports/).
 6. When publication is authorized, the agent preserves the execution prompt under [docs/prompts](prompts/).
 7. The agent updates project status and records newly approved decisions.
-8. The agent reviews and commits the scoped, publication-safe deliverables.
-9. The agent pushes the authorized branch.
+8. The agent reviews and commits completed, publication-safe checkpoints, including checkpoints with documented technical blockers.
+9. The agent pushes each checkpoint to the designated development branch before requesting independent review.
 10. The agent independently verifies that the remote branch SHA equals the intended local commit.
 11. The agent returns a concise summary with commit-pinned GitHub links.
 12. The Scientific and Technical Reviewer independently reviews the published commit and available artifacts.
 13. The Project Maintainer and Scientific and Technical Reviewer assess the phase at the applicable integration gate. The Project Maintainer explicitly authorizes subsequent execution.
+
+Gate approval controls phase closure and progression. Checkpoint publication precedes gate approval so reviewers can inspect the exact implementation, verification evidence and known blockers. Merging into `main` requires separate authorization.
 
 Apply [D012](DECISIONS.md#d012-conserve-codex-usage) to each phase. Limit work to decisions that advance [D013’s GUI integration objective](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration), reuse accepted evidence and cleared fixtures, and seek Project Maintainer approval before substantial additional investigations. Preserve standalone AAAIM, its scientific behavior and protected repositories and artifacts.
 

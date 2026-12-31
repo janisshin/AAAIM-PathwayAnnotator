@@ -321,6 +321,11 @@ def _translate_reaction(
             "annotations": rec_annotations,
             "origin": "aaaim",
         }
+        selected_label = _evidence_label_for_terms(evidence_records, selected_ids)
+        if selected_label:
+            recommendation["label"] = selected_label
+            for annotation in rec_annotations:
+                annotation.setdefault("label", selected_label)
         provider_confidence = _optional_number(row.get("match_score"))
         if provider_confidence is not None:
             recommendation["provider_confidence"] = provider_confidence
@@ -342,6 +347,9 @@ def _translate_reaction(
             ],
             "origin": "aaaim_retrieval",
         }
+        if _text(record.get("name")):
+            candidate["label"] = _text(record.get("name"))
+            candidate["annotations"][0]["label"] = _text(record.get("name"))
         if record.get("fused_rank") is not None:
             candidate["retrieval_rank"] = record["fused_rank"]
         if record.get("fused_score") is not None:
@@ -549,6 +557,16 @@ def _dedupe_annotations(records: Sequence[Mapping[str, Any]]) -> list[dict[str, 
             record.get("origin"),
         )
         if key in seen:
+            existing = next(item for item in unique if (
+                item.get("term"),
+                item.get("qualifier"),
+                item.get("scope"),
+                item.get("component_id"),
+                item.get("origin"),
+            ) == key)
+            for field in ("label", "resource_uri", "namespace", "accession"):
+                if not existing.get(field) and record.get(field):
+                    existing[field] = record[field]
             continue
         seen.add(key)
         unique.append(dict(record))
@@ -613,6 +631,26 @@ def _display_evidence(evidence: Optional[Mapping[str, Any]]) -> list[dict[str, A
         if item:
             display.append(item)
     return display
+
+
+def _evidence_label_for_terms(
+    evidence_records: Sequence[Mapping[str, Any]],
+    terms: Sequence[str],
+) -> str:
+    wanted = set()
+    for term in terms:
+        text = _text(term)
+        wanted.add(text)
+        if text.upper().startswith("KEGG:"):
+            wanted.add(text.split(":", 1)[1])
+        elif text:
+            wanted.add(f"KEGG:{text}")
+    for record in evidence_records:
+        kegg_id = _text(record.get("kegg_id"))
+        name = _text(record.get("name"))
+        if name and kegg_id and (kegg_id in wanted or f"KEGG:{kegg_id}" in wanted):
+            return name
+    return ""
 
 
 def _reaction_annotation(term: str, *, qualifier: str, origin: str) -> dict[str, Any]:

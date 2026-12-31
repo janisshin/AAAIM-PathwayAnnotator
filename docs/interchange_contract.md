@@ -1,6 +1,6 @@
 # AAAIM annotation interchange contract
 
-**Version 1.2 · Phase 3**
+**Version 1.2 · Phase 3 revision**
 
 This specification defines the JSON document used to carry AAAIM saved-output results into the PathwayAnnotator-derived review workflow. AAAIM remains the sole computational annotation engine. The contract is independent of PathwayAnnotator’s native engine, knowledge pack, Rust/WASM build and live inference. [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) · [D014](DECISIONS.md#d014-gui-integration-architecture) · [Phase 2 report](reports/phase_2_report.md) · [Phase 2A report](reports/phase_2a_report.md) · [Phase 3 report](reports/phase_3_report.md)
 
@@ -51,6 +51,10 @@ Species and reactions may include `display_name`, `compartment_sid` and, for rea
 
 A recommendation or alternative is an identity group, not a flattened list of accessions. Groups may contain multiple annotation rows that share one AAAIM `identity` and `identity_rank`. Complex component rows keep `scope=component`, `component_id`, `component_name` and `component_type`. Component annotations are not promoted to whole-entity identity assertions.
 
+An optional `label` may appear on a recommendation or alternative group and on its annotation rows. Species labels come from supplied `annotation_label` values. Reaction labels, when present, are copied from evidence associated with the exact recommended or alternative identifier. Missing labels are omitted. The adapter does not invent names or perform live database lookups.
+
+The Phase 3 GUI revision added these optional reaction labels without changing contract version `1.2`. Readers that ignore unknown optional fields remain compatible. Documents without reaction labels remain valid.
+
 Species `match_score` is stored as `retrieval_score` with `score_kind=retrieval` and `calibrated_probability=false`. Reaction evidence `fused_score` is likewise a retrieval score. Grounded reaction `match_score` is stored as `provider_confidence` with `confidence_kind=provider` and is not treated as a calibrated probability. Missing scores remain absent.
 
 The adapter does not invent candidates, evidence, confidence, qualifiers or provenance.
@@ -76,6 +80,8 @@ Where the species table does not distinguish no-candidate from other empty outco
 Engine-derived `accepted` or `rejected` decisions must reference a `proposal_id` that exists on the named element in the current document run. Current acceptance is constructed from that proposal when no payload is supplied. A supplied acceptance payload must match the proposal’s complete assertion, including namespace, accession or term, qualifier, scope, component identity and operation `add`. Acceptance cannot authorize removal or replacement. Rejection must not include a `proposed_change`. Manual edits remain possible without an engine `proposal_id` and stay distinguishable through `origin=user_manual_edit`.
 
 Recording and deserialization share the same review validation. Recording a decision copies the document and leaves `engine_result` and existing annotations unchanged. Imported decisions must carry `revision_status` of `current` or `stale`; missing or invalid status is rejected rather than treated as current authorization. Stale decisions may be preserved only when explicitly marked stale after verification. This phase does not implement a persistent review database or SBML export.
+
+Restoring a rejected suggestion records a later `unreviewed` decision for the same `proposal_id`. The latest current decision for that proposal determines whether it remains rejected. Restore does not mutate engine results or existing annotations.
 
 ## Source-output mapping
 

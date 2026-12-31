@@ -1,6 +1,6 @@
 //! Saved-output AAAIM annotation review prototype.
 //!
-//! Presentation patterns are adapted from PathwayAnnotator
+//! Presentation patterns follow PathwayAnnotator
 //! `crates/annot-app/src/views.rs` at revision
 //! `f3c4448ec78f5bad22b734b076f4e37ab62bd8bd`. Native session, pack and
 //! inference behavior is replaced by the AAAIM interchange contract.
@@ -11,6 +11,8 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::{spawn_local, JsFuture};
 use web_sys::{Headers, Request, RequestInit, Response};
 
+const DISPLAY_LIMIT: usize = 5;
+
 fn main() {
     console_error_panic_hook::set_once();
     leptos::mount::mount_to_body(App);
@@ -18,36 +20,89 @@ fn main() {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
-    Species,
+    Molecules,
     Reactions,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Filter {
+    All,
+    Review,
+    Identified,
+    Nothing,
+}
+
+#[derive(Clone, Copy)]
+struct Ctx {
+    document: RwSignal<Option<Value>>,
+    error: RwSignal<Option<String>>,
+    message: RwSignal<Option<String>>,
+    tab: RwSignal<Tab>,
+    filter: RwSignal<Filter>,
+    selected: RwSignal<Option<(String, String)>>,
+    return_to: RwSignal<Option<String>>,
+    pinned: RwSignal<Option<(String, usize)>>,
+    help: RwSignal<bool>,
+    about: RwSignal<bool>,
+    loading: RwSignal<bool>,
 }
 
 #[component]
 fn App() -> impl IntoView {
-    let document = RwSignal::new(None::<Value>);
-    let error = RwSignal::new(None::<String>);
-    let message = RwSignal::new(None::<String>);
-    let tab = RwSignal::new(Tab::Species);
-    let selected = RwSignal::new(None::<(String, String)>);
-    let loading = RwSignal::new(true);
+    let ctx = Ctx {
+        document: RwSignal::new(None),
+        error: RwSignal::new(None),
+        message: RwSignal::new(None),
+        tab: RwSignal::new(Tab::Molecules),
+        filter: RwSignal::new(Filter::All),
+        selected: RwSignal::new(None),
+        return_to: RwSignal::new(None),
+        pinned: RwSignal::new(None),
+        help: RwSignal::new(false),
+        about: RwSignal::new(false),
+        loading: RwSignal::new(true),
+    };
+    provide_context(ctx);
 
     Effect::new(move |_| {
         spawn_local(async move {
             match fetch_json("GET", "/api/contract", None).await {
                 Ok(value) => {
-                    document.set(Some(value));
-                    error.set(None);
+                    ctx.document.set(Some(value));
+                    ctx.error.set(None);
                 }
-                Err(err) => error.set(Some(err)),
+                Err(err) => ctx.error.set(Some(err)),
             }
-            loading.set(false);
+            ctx.loading.set(false);
         });
     });
 
     view! {
         <header class="top">
-            <h1>"AAAIM review prototype"</h1>
-            <span class="file">"Saved-output review · synthetic fixtures"</span>
+            <h1>"PathwayAnnotator"</h1>
+            <span class="file">
+                {move || {
+                    ctx.document.get().map(|doc| text(&doc, "model_id")).unwrap_or_else(|| "AAAIM saved-output review".into())
+                }}
+            </span>
+            <span class="actions">
+                <button
+                    class="link"
+                    title="How to use the annotator"
+                    aria-expanded=move || ctx.help.get().to_string()
+                    on:click=move |_| ctx.help.update(|value| *value = !*value)
+                >
+                    "Help"
+                </button>
+                <button
+                    class="link"
+                    title="What this is, where its data comes from, and the data licenses"
+                    aria-expanded=move || ctx.about.get().to_string()
+                    on:click=move |_| ctx.about.update(|value| *value = !*value)
+                >
+                    "About"
+                </button>
+            </span>
         </header>
         <main>
             <p class="notice">
@@ -55,176 +110,249 @@ fn App() -> impl IntoView {
                 "It does not run AAAIM or PathwayAnnotator inference, and it does not "
                 "apply or export SBML annotations."
             </p>
-            <Show when=move || loading.get()>
+            <Show when=move || ctx.loading.get()>
                 <p class="loading">"Loading saved interchange results…"</p>
             </Show>
-            {move || error.get().map(|err| view! { <p class="error">{err}</p> })}
-            <Show when=move || document.get().is_some()>
-                <Overview document=document/>
-                <nav class="tabs" role="tablist">
-                    <button
-                        role="tab"
-                        class="tab"
-                        class:active=move || tab.get() == Tab::Species
-                        on:click=move |_| {
-                            tab.set(Tab::Species);
-                            selected.set(None);
-                        }
-                    >
-                        "Species"
-                    </button>
-                    <button
-                        role="tab"
-                        class="tab"
-                        class:active=move || tab.get() == Tab::Reactions
-                        on:click=move |_| {
-                            tab.set(Tab::Reactions);
-                            selected.set(None);
-                        }
-                    >
-                        "Reactions"
-                    </button>
-                </nav>
-                <ItemList document=document tab=tab selected=selected message=message error=error/>
+            {move || ctx.error.get().map(|err| view! { <p class="error">{err}</p> })}
+            <Show when=move || ctx.document.get().is_some()>
+                <Intro/>
+                <Overview/>
+                <Tabs/>
+                <ItemList/>
             </Show>
-            {move || message.get().map(|text| view! {
+            {move || ctx.message.get().map(|text| view! {
                 <div class="message" role="status">{text}</div>
             })}
+            <Help/>
+            <About/>
         </main>
     }
 }
 
 #[component]
-fn Overview(document: RwSignal<Option<Value>>) -> impl IntoView {
+fn Intro() -> impl IntoView {
+    let ctx = expect_context::<Ctx>();
     view! {
-        <section class="overview">
-            <div>
-                <b>"Model"</b>
-                <p class="muted">
-                    {move || {
-                        document.get().map(|doc| {
-                            format!(
-                                "{} · revision {} · run {}",
-                                text(&doc, "model_id"),
-                                text(&doc, "model_revision"),
-                                text(&doc, "run_id")
-                            )
-                        }).unwrap_or_default()
-                    }}
-                </p>
-            </div>
-            <div>
-                <b>"Saved results"</b>
-                <p class="muted">
-                    {move || {
-                        document.get().map(|doc| {
-                            format!(
-                                "Contract {} · {} species · {} reactions",
-                                text(&doc, "contract_version"),
-                                elements_of(&doc, "species").len(),
-                                elements_of(&doc, "reaction").len()
-                            )
-                        }).unwrap_or_default()
-                    }}
-                </p>
-            </div>
+        <section class="intro">
+            <p>
+                "Annotating a model links each molecule and reaction to the database entry it "
+                "stands for (ChEBI, Rhea, KEGG, UniProt, NCBI Gene and others), so people and software "
+                "can tell what it is. Annotated models are easier to find, check, reuse and combine."
+            </p>
+            <p>
+                "Below, each element shows its current model annotation or AAAIM suggestion. Open "
+                <b>"Details"</b>
+                " to see the evidence and check the entry, then "
+                <b>"Accept"</b>
+                " or "
+                <b>"Reject"</b>
+                ". Review decisions are recorded separately from the saved engine results and are not "
+                "written back to the model in this prototype. "
+                <button class="link" on:click=move |_| ctx.help.set(true)>"More help"</button>
+            </p>
         </section>
     }
 }
 
 #[component]
-fn ItemList(
-    document: RwSignal<Option<Value>>,
-    tab: RwSignal<Tab>,
-    selected: RwSignal<Option<(String, String)>>,
-    message: RwSignal<Option<String>>,
-    error: RwSignal<Option<String>>,
-) -> impl IntoView {
-    let items = move || {
-        document.get().map(|doc| {
-            let kind = if tab.get() == Tab::Species { "species" } else { "reaction" };
-            elements_of(&doc, kind)
-        }).unwrap_or_default()
-    };
+fn Overview() -> impl IntoView {
     view! {
-        <ul class="items">
-            <For
-                each=items
-                key=|item| format!("{}:{}", text(&item["identity"], "element_kind"), text(&item["identity"], "sid"))
-                children=move |item| {
-                    view! {
-                        <Item
-                            item=item
-                            document=document
-                            selected=selected
-                            message=message
-                            error=error
-                        />
-                    }
-                }
-            />
-        </ul>
+        <section class="overview">
+            <Progress title="Molecules" kind="species"/>
+            <Progress title="Reactions" kind="reaction"/>
+        </section>
     }
 }
 
 #[component]
-fn Item(
-    item: Value,
-    document: RwSignal<Option<Value>>,
-    selected: RwSignal<Option<(String, String)>>,
-    message: RwSignal<Option<String>>,
-    error: RwSignal<Option<String>>,
-) -> impl IntoView {
+fn Progress(title: &'static str, kind: &'static str) -> impl IntoView {
+    let ctx = expect_context::<Ctx>();
+    let counts = move || {
+        ctx.document.get().map(|doc| summary_counts(&doc, kind)).unwrap_or_default()
+    };
+    let pct = move |n: usize| {
+        let total = counts().total;
+        if total == 0 { 0.0 } else { 100.0 * n as f64 / total as f64 }
+    };
+    view! {
+        <div class="progress">
+            <div class="progress-head">
+                <b>{title}</b>
+                <span>{move || {
+                    let c = counts();
+                    format!("{} of {} identified", c.identified, c.total)
+                }}</span>
+            </div>
+            <div class="bar" role="img" aria-label=move || {
+                let c = counts();
+                format!(
+                    "{} identified, {} suggested, {} abstained, {} no candidate, {} excluded, {} error",
+                    c.identified, c.suggested, c.abstained, c.no_candidate, c.excluded, c.error
+                )
+            }>
+                <span class="seg done" style=move || format!("width:{}%", pct(counts().identified))></span>
+                <span class="seg high" style=move || format!("width:{}%", pct(counts().suggested))></span>
+                <span class="seg abstained" style=move || format!("width:{}%", pct(counts().abstained))></span>
+                <span class="seg excluded" style=move || format!("width:{}%", pct(counts().excluded))></span>
+                <span class="seg error" style=move || format!("width:{}%", pct(counts().error))></span>
+            </div>
+            <div class="legend">
+                <span><i class="dot done"></i>{move || format!("identified {}", counts().identified)}</span>
+                <span><i class="dot high"></i>{move || format!("suggested {}", counts().suggested)}</span>
+                <span><i class="dot abstained"></i>{move || format!("abstained {}", counts().abstained)}</span>
+                <span><i class="dot unknown"></i>{move || format!("no candidate {}", counts().no_candidate)}</span>
+                <span><i class="dot excluded"></i>{move || format!("excluded {}", counts().excluded)}</span>
+                <span><i class="dot error"></i>{move || format!("error {}", counts().error)}</span>
+            </div>
+        </div>
+    }
+}
+
+#[component]
+fn Tabs() -> impl IntoView {
+    let ctx = expect_context::<Ctx>();
+    let tab_button = move |tab: Tab, label: &'static str| {
+        view! {
+            <button
+                role="tab"
+                class="tab"
+                class:active=move || ctx.tab.get() == tab
+                aria-selected=move || (ctx.tab.get() == tab).to_string()
+                on:click=move |_| {
+                    ctx.tab.set(tab);
+                    ctx.selected.set(None);
+                }
+            >
+                {label}
+            </button>
+        }
+    };
+    let filter_button = move |filter: Filter, label: &'static str| {
+        view! {
+            <button
+                class="chip-filter"
+                class:active=move || ctx.filter.get() == filter
+                on:click=move |_| ctx.filter.set(filter)
+            >
+                {label}
+            </button>
+        }
+    };
+    view! {
+        <nav class="tabs" role="tablist">
+            {tab_button(Tab::Molecules, "Molecules")}
+            {tab_button(Tab::Reactions, "Reactions")}
+            <span class="filters">
+                {filter_button(Filter::All, "All")}
+                {filter_button(Filter::Review, "To review")}
+                {filter_button(Filter::Identified, "Identified")}
+                {filter_button(Filter::Nothing, "No suggestion")}
+            </span>
+        </nav>
+    }
+}
+
+#[component]
+fn ItemList() -> impl IntoView {
+    let ctx = expect_context::<Ctx>();
+    let items = move || {
+        ctx.document.get().map(|doc| {
+            let kind = if ctx.tab.get() == Tab::Molecules { "species" } else { "reaction" };
+            elements_of(&doc, kind)
+                .into_iter()
+                .filter(|item| filter_keeps(&doc, item, ctx.filter.get()))
+                .collect::<Vec<_>>()
+        }).unwrap_or_default()
+    };
+    let back = move || {
+        let reaction = ctx.return_to.get()?;
+        if ctx.tab.get() != Tab::Molecules {
+            return None;
+        }
+        let name = ctx.document.get().and_then(|doc| {
+            find_element(&doc, "reaction", &reaction).map(display_name)
+        })?;
+        Some(view! {
+            <div class="back">
+                <button on:click=move |_| {
+                    ctx.return_to.set(None);
+                    ctx.tab.set(Tab::Reactions);
+                    ctx.selected.set(Some(("reaction".into(), reaction.clone())));
+                }>
+                    {format!(" Back to reaction {name}")}
+                </button>
+            </div>
+        })
+    };
+    view! {
+        {back}
+        <ul class="items">
+            <For
+                each=items
+                key=|item| format!("{}:{}", text(&item["identity"], "element_kind"), text(&item["identity"], "sid"))
+                children=move |item| view! { <Item item=item/> }
+            />
+        </ul>
+        <Show when=move || items().is_empty()>
+            <p class="empty">"Nothing here with this filter."</p>
+        </Show>
+    }
+}
+
+#[component]
+fn Item(item: Value) -> impl IntoView {
+    let ctx = expect_context::<Ctx>();
     let kind = text(&item["identity"], "element_kind");
     let sid = text(&item["identity"], "sid");
-    let status = engine_status(&item);
-    let status_class = status_dot(&status);
-    let review = latest_review(document.get().as_ref(), &kind, &sid);
     let is_reaction = kind == "reaction";
     let kind_row = kind.clone();
     let sid_row = sid.clone();
+    let kind_open = kind.clone();
+    let sid_open = sid.clone();
     let kind_aria = kind.clone();
     let sid_aria = sid.clone();
     let kind_label = kind.clone();
     let sid_label = sid.clone();
-    let kind_show = kind.clone();
-    let sid_show = sid.clone();
     let kind_btn = kind.clone();
     let sid_btn = sid.clone();
-    let kind_open = kind.clone();
-    let sid_open = sid.clone();
-    let kind_details = kind.clone();
-    let sid_details = sid.clone();
+    let kind_show = kind.clone();
+    let sid_show = sid.clone();
+    let kind_dot = kind.clone();
+    let sid_dot = sid.clone();
+    let item_eq = item.clone();
+    let item_what = item.clone();
     view! {
-        <li class="item" class:open=move || selected.get() == Some((kind_open.clone(), sid_open.clone()))>
+        <li class="item" class:open=move || ctx.selected.get() == Some((kind_open.clone(), sid_open.clone()))>
             <div class="row" on:click=move |_| {
-                selected.update(|current| {
+                ctx.selected.update(|current| {
                     let next = (kind_row.clone(), sid_row.clone());
                     *current = if current.as_ref() == Some(&next) { None } else { Some(next) };
                 });
             }>
-                <span class=format!("dot {status_class}")></span>
+                <span class=move || {
+                    let Some(doc) = ctx.document.get() else { return "dot".to_string() };
+                    let Some(current) = find_element(&doc, &kind_dot, &sid_dot) else { return "dot".to_string() };
+                    format!("dot {}", category_class(summary_category(&doc, current)))
+                }></span>
                 <span class="name">{display_name(&item)}</span>
-                <span class="id">{sid.clone()}</span>
-                <span class="what">
-                    {status_label(&status)}
-                    {review.clone().map(|state| view! { <span class="badge">{state}</span> })}
-                </span>
+                <span class="id">{text(&item["identity"], "sid")}</span>
+                {move || row_what(ctx, &item_what)}
                 <button
                     class="disclose"
                     aria-expanded=move || {
-                        (selected.get() == Some((kind_aria.clone(), sid_aria.clone()))).to_string()
+                        (ctx.selected.get() == Some((kind_aria.clone(), sid_aria.clone()))).to_string()
                     }
+                    title="Show the suggestions, their evidence and the current annotation"
                     on:click=move |ev| {
                         ev.stop_propagation();
-                        selected.update(|current| {
+                        ctx.selected.update(|current| {
                             let next = (kind_btn.clone(), sid_btn.clone());
                             *current = if current.as_ref() == Some(&next) { None } else { Some(next) };
                         });
                     }
                 >
                     {move || {
-                        if selected.get() == Some((kind_label.clone(), sid_label.clone())) {
+                        if ctx.selected.get() == Some((kind_label.clone(), sid_label.clone())) {
                             "Hide"
                         } else {
                             "Details"
@@ -232,264 +360,700 @@ fn Item(
                     }}
                 </button>
             </div>
-            {is_reaction.then(|| view! { <Equation item=item.clone() document=document/> })}
-            <Show when=move || selected.get() == Some((kind_show.clone(), sid_show.clone()))>
-                <Details
-                    kind=kind_details.clone()
-                    sid=sid_details.clone()
-                    document=document
-                    message=message
-                    error=error
-                />
+            {is_reaction.then(|| view! { <Equation item=item_eq.clone()/> })}
+            <Show when=move || ctx.selected.get() == Some((kind_show.clone(), sid_show.clone()))>
+                <Details kind=kind.clone() sid=text(&item["identity"], "sid")/>
             </Show>
         </li>
     }
 }
 
+fn row_what(ctx: Ctx, item: &Value) -> AnyView {
+    let Some(doc) = ctx.document.get() else {
+        return ().into_any();
+    };
+    let kind = text(&item["identity"], "element_kind");
+    let sid = text(&item["identity"], "sid");
+    let Some(current) = find_element(&doc, &kind, &sid) else {
+        return ().into_any();
+    };
+    let category = summary_category(&doc, current);
+    match category {
+        "identified" => {
+            let annotation = current
+                .get("existing_annotations")
+                .and_then(Value::as_array)
+                .and_then(|rows| rows.first());
+            let label = annotation.map(annotation_name).unwrap_or_else(|| display_name(current));
+            let url = annotation.and_then(annotation_url);
+            view! {
+                <span class="what">"Identified as " {check_link(label, url)}</span>
+            }.into_any()
+        }
+        "suggested" => {
+            let shown = display_candidates(&doc, current);
+            let first = shown.first().map(|item| item.group.clone());
+            let endorsed = shown.first().map(|item| item.endorsed).unwrap_or(false);
+            let label = first.as_ref().map(proposal_name).unwrap_or_else(|| "suggestion".into());
+            let url = first.as_ref().and_then(|group| proposal_url(group));
+            let proposal_id = first.as_ref().map(|group| text(group, "proposal_id")).unwrap_or_default();
+            let accepted = latest_proposal_state(&doc, current, &proposal_id).as_deref() == Some("accepted");
+            let current_item = current.clone();
+            view! {
+                <span class="what">
+                    {check_link(label, url)}
+                    {endorsed.then(|| view! { <span class="badge high">"AAAIM recommendation"</span> })}
+                    {accepted.then(|| view! { <span class="badge">"Accepted review"</span> })}
+                </span>
+                <button
+                    class="accept"
+                    on:click={
+                        let proposal_id = proposal_id.clone();
+                        let current_item = current_item.clone();
+                        move |ev: web_sys::MouseEvent| {
+                            ev.stop_propagation();
+                            submit_engine_review(&current_item, &proposal_id, "accepted", ctx);
+                        }
+                    }
+                >
+                    "Accept"
+                </button>
+                <button
+                    class="reject"
+                    title="Not this: do not suggest it again"
+                    on:click={
+                        let proposal_id = proposal_id.clone();
+                        move |ev: web_sys::MouseEvent| {
+                            ev.stop_propagation();
+                            submit_engine_review(&current_item, &proposal_id, "rejected", ctx);
+                        }
+                    }
+                >
+                    "Reject"
+                </button>
+            }.into_any()
+        }
+        "abstained" => view! {
+            <span class="what muted">
+                {if display_candidates(&doc, current).is_empty() {
+                    "Abstained: no candidate was endorsed"
+                } else {
+                    "Abstained: open Details to inspect ranked alternatives"
+                }}
+            </span>
+        }.into_any(),
+        "no_candidate" => view! { <span class="what muted">"No candidate"</span> }.into_any(),
+        "excluded" => view! { <span class="what muted">"Excluded"</span> }.into_any(),
+        _ => {
+            let status = engine_status(current);
+            view! { <span class="what muted">{format!("Error: {}", status_label(&status))}</span> }.into_any()
+        }
+    }
+}
+
 #[component]
-fn Equation(item: Value, document: RwSignal<Option<Value>>) -> impl IntoView {
+fn Equation(item: Value) -> impl IntoView {
+    let ctx = expect_context::<Ctx>();
     let participants = item.get("participants").cloned().unwrap_or(json!({}));
     let reversible = item.get("reversible").and_then(Value::as_bool).unwrap_or(false);
-    let names = document.get().map(|doc| species_names(&doc)).unwrap_or_default();
+    let reaction = text(&item["identity"], "sid");
     view! {
         <div class="equation">
-            {side_chips(&participants, "reactants", &names)}
+            {side_chips(ctx, &reaction, &participants, "reactants", 0)}
             <span class="arrow">{if reversible { " ⇌ " } else { " → " }}</span>
-            {side_chips(&participants, "products", &names)}
+            {side_chips(ctx, &reaction, &participants, "products", 100)}
+            {modifier_chips(ctx, &reaction, &participants, 200)}
         </div>
     }
 }
 
-#[component]
-fn Details(
-    kind: String,
-    sid: String,
-    document: RwSignal<Option<Value>>,
-    message: RwSignal<Option<String>>,
-    error: RwSignal<Option<String>>,
-) -> impl IntoView {
-    let add_term = RwSignal::new(String::new());
-    let add_qualifier = RwSignal::new("is".to_string());
-    let add_scope = RwSignal::new("whole_entity".to_string());
-    let add_component = RwSignal::new(String::new());
-    let edit_operation = RwSignal::new("add".to_string());
-
-    let current = {
-        let kind = kind.clone();
-        let sid = sid.clone();
-        move || {
-            document.get().and_then(|doc| find_element(&doc, &kind, &sid).cloned())
-        }
-    };
-
-    view! {
-        <div class="details">
-            {move || current().map(|item| {
-                let identity = item["identity"].clone();
-                let status = engine_status(&item);
-                let classification = item.get("entity_classification").and_then(Value::as_str).unwrap_or("unspecified");
-                view! {
-                    <p>
-                        <b>{display_name(&item)}</b>
-                        " · SId "
-                        <code>{text(&identity, "sid")}</code>
-                        {if kind == "species" {
-                            format!(" · {classification}")
-                        } else {
-                            String::new()
-                        }}
-                    </p>
-                    <p>
-                        <span class="status-pill">{status_label(&status)}</span>
-                        {item.get("engine_result").and_then(|engine| engine.get("source_status")).and_then(Value::as_str).map(|source| {
-                            view! { <span class="muted">{format!(" · source status {source}")}</span> }
-                        })}
-                    </p>
-                    {status_note(&status)}
-                    <h4>"Existing annotations"</h4>
-                    {annotation_list(item.get("existing_annotations"))}
-                    <h4>"Review state"</h4>
-                    {review_panel(document.get().as_ref(), &kind, &sid)}
-                    <h4>"AAAIM recommendations"</h4>
-                    {proposal_list(
-                        item.get("engine_result").and_then(|engine| engine.get("recommendations")),
-                        true,
-                        &item,
-                        document,
-                        message,
-                        error,
-                    )}
-                    <h4>"Alternative candidates"</h4>
-                    {proposal_list(
-                        item.get("engine_result").and_then(|engine| engine.get("alternatives")),
-                        false,
-                        &item,
-                        document,
-                        message,
-                        error,
-                    )}
-                    {evidence_panel(item.get("engine_result"))}
-                    {provenance_panel(&item)}
-                    <h4>"Manual annotation edit"</h4>
-                    <p class="muted">
-                        "Manual edits are explicit user decisions. They do not change the original engine recommendations or existing model annotations in this prototype."
-                    </p>
-                    <div class="annotation">
-                        <div class="add-term">
-                            <select
-                                on:change=move |ev| edit_operation.set(event_target_value(&ev))
-                            >
-                                <option value="add">"Add"</option>
-                                <option value="remove">"Remove"</option>
-                                <option value="replace">"Replace"</option>
-                            </select>
-                            <input
-                                placeholder="Namespace:accession"
-                                prop:value=move || add_term.get()
-                                on:input=move |ev| add_term.set(event_target_value(&ev))
-                            />
-                            <input
-                                placeholder="Qualifier"
-                                prop:value=move || add_qualifier.get()
-                                on:input=move |ev| add_qualifier.set(event_target_value(&ev))
-                            />
-                            <select on:change=move |ev| add_scope.set(event_target_value(&ev))>
-                                <option value="whole_entity">"Whole entity"</option>
-                                <option value="component">"Component"</option>
-                            </select>
-                            <input
-                                placeholder="Component id"
-                                prop:value=move || add_component.get()
-                                on:input=move |ev| add_component.set(event_target_value(&ev))
-                            />
-                            <button
-                                class="primary"
-                                on:click={
-                                    let item = item.clone();
-                                    move |_| {
-                                        submit_manual_edit(
-                                            &item,
-                                            &edit_operation.get(),
-                                            &add_term.get(),
-                                            &add_qualifier.get(),
-                                            &add_scope.get(),
-                                            &add_component.get(),
-                                            document,
-                                            message,
-                                            error,
-                                        );
-                                    }
-                                }
-                            >
-                                "Record manual edit"
-                            </button>
-                        </div>
-                    </div>
-                }
-            })}
-        </div>
-    }
-}
-
-fn proposal_list(
-    groups: Option<&Value>,
-    recommended: bool,
-    item: &Value,
-    document: RwSignal<Option<Value>>,
-    message: RwSignal<Option<String>>,
-    error: RwSignal<Option<String>>,
-) -> AnyView {
-    let Some(Value::Array(groups)) = groups else {
-        return view! { <p class="muted">"None supplied."</p> }.into_any();
-    };
-    if groups.is_empty() {
-        return view! { <p class="muted">"None supplied."</p> }.into_any();
-    }
-    groups
-        .iter()
+fn side_chips(_ctx: Ctx, reaction: &str, participants: &Value, role: &str, offset: usize) -> AnyView {
+    let items = participants.get(role).and_then(Value::as_array).cloned().unwrap_or_default();
+    let count = items.len();
+    items
+        .into_iter()
         .enumerate()
-        .map(|(index, group)| {
-            let proposal_id = text(group, "proposal_id");
-            let accepted = proposal_accepted(document.get().as_ref(), item, &proposal_id);
+        .map(|(index, participant)| {
             view! {
-                <div class="cand" class:is-accepted=accepted>
-                    <div class="cand-head">
-                        <span class="rank">{index + 1}</span>
-                        <span>{proposal_title(group)}</span>
-                        <span class="ids">{proposal_meta(group)}</span>
-                        <span class="cand-actions">
-                            {if accepted {
-                                view! { <span class="accepted">"Accepted"</span> }.into_any()
-                            } else {
-                                view! {
-                                    <button
-                                        class="accept"
-                                        on:click={
-                                            let item = item.clone();
-                                            let proposal_id = proposal_id.clone();
-                                            move |_| submit_engine_review(
-                                                &item,
-                                                &proposal_id,
-                                                "accepted",
-                                                document,
-                                                message,
-                                                error,
-                                            )
-                                        }
-                                    >
-                                        {if recommended { "Accept" } else { "Accept alternative" }}
-                                    </button>
-                                    <button
-                                        class="reject"
-                                        on:click={
-                                            let item = item.clone();
-                                            let proposal_id = proposal_id.clone();
-                                            move |_| submit_engine_review(
-                                                &item,
-                                                &proposal_id,
-                                                "rejected",
-                                                document,
-                                                message,
-                                                error,
-                                            )
-                                        }
-                                    >
-                                        "Reject"
-                                    </button>
-                                }.into_any()
-                            }}
-                        </span>
-                    </div>
-                    {annotation_list(group.get("annotations"))}
-                    {score_line(group)}
-                </div>
+                <Chip
+                    reaction=reaction.to_string()
+                    position=offset + index
+                    species_sid=text(&participant, "sid")
+                    stoichiometry=participant.get("stoichiometry").and_then(Value::as_f64).unwrap_or(1.0)
+                />
+                {(index + 1 < count).then_some(" + ")}
             }
         })
         .collect_view()
         .into_any()
 }
 
-fn submit_engine_review(
-    item: &Value,
-    proposal_id: &str,
-    state: &str,
-    document: RwSignal<Option<Value>>,
-    message: RwSignal<Option<String>>,
-    error: RwSignal<Option<String>>,
-) {
+fn modifier_chips(ctx: Ctx, reaction: &str, participants: &Value, offset: usize) -> AnyView {
+    let items = participants.get("modifiers").and_then(Value::as_array).cloned().unwrap_or_default();
+    if items.is_empty() {
+        return ().into_any();
+    }
+    view! {
+        <span class="modifiers">
+            "  (modified by "
+            {side_chips(ctx, reaction, participants, "modifiers", offset)}
+            ")"
+        </span>
+    }
+    .into_any()
+}
+
+#[component]
+fn Chip(reaction: String, position: usize, species_sid: String, stoichiometry: f64) -> impl IntoView {
+    let ctx = expect_context::<Ctx>();
+    let key = (reaction.clone(), position);
+    let key_pin = key.clone();
+    let key_click = key.clone();
+    let card_id = format!("card-{reaction}-{position}");
+    let species_for_name = species_sid.clone();
+    let species_for_class = species_sid.clone();
+    let species_nav = species_sid.clone();
+    let reaction_nav = reaction.clone();
+    let label = move || {
+        ctx.document.get().and_then(|doc| {
+            find_element(&doc, "species", &species_for_name).map(|item| {
+                let name = display_name(item);
+                if (stoichiometry - 1.0).abs() < f64::EPSILON {
+                    name
+                } else {
+                    format!("{stoichiometry} {name}")
+                }
+            })
+        }).unwrap_or_else(|| species_sid.clone())
+    };
+    let class = move || {
+        ctx.document.get().and_then(|doc| {
+            find_element(&doc, "species", &species_for_class).map(|item| {
+                format!("chip {}", category_class(summary_category(&doc, item)))
+            })
+        }).unwrap_or_else(|| "chip".into())
+    };
+    view! {
+        <span class="chip-wrap" class:pinned=move || ctx.pinned.get() == Some(key_pin.clone())>
+            <button
+                class=class
+                aria-expanded=move || (ctx.pinned.get() == Some(key.clone())).to_string()
+                aria-controls=card_id.clone()
+                on:click=move |ev: web_sys::MouseEvent| {
+                    ev.stop_propagation();
+                    ctx.pinned.update(|current| {
+                        *current = if current.as_ref() == Some(&key_click) { None } else { Some(key_click.clone()) };
+                    });
+                }
+            >
+                {label}
+            </button>
+            <span class="chip-card" id=card_id on:click=|ev: web_sys::MouseEvent| ev.stop_propagation()>
+                {move || chip_card(ctx, &species_nav, &reaction_nav)}
+            </span>
+        </span>
+    }
+}
+
+fn chip_card(ctx: Ctx, species_sid: &str, reaction: &str) -> AnyView {
+    let Some(doc) = ctx.document.get() else { return ().into_any() };
+    let Some(item) = find_element(&doc, "species", species_sid) else {
+        return view! { <div class="chip-card-body"><p class="muted">"Molecule not found."</p></div> }.into_any();
+    };
+    let category = summary_category(&doc, item);
+    let status = match category {
+        "identified" => {
+            let annotation = item.get("existing_annotations").and_then(Value::as_array).and_then(|rows| rows.first());
+            let label = annotation.map(annotation_name).unwrap_or_else(|| display_name(item));
+            view! { <p>"Identified as " <b>{label}</b></p> }.into_any()
+        }
+        "suggested" => {
+            let shown = display_candidates(&doc, item);
+            let label = shown.first().map(|row| proposal_name(&row.group)).unwrap_or_default();
+            view! { <p>"Suggested: " <b>{label}</b></p> }.into_any()
+        }
+        other => view! { <p class="muted">{category_label(other)}</p> }.into_any(),
+    };
+    let shown = display_candidates(&doc, item);
+    let suggested = category == "suggested";
+    let proposal_id = shown.first().map(|row| text(&row.group, "proposal_id")).unwrap_or_default();
+    let url = shown.first().and_then(|row| proposal_url(&row.group)).or_else(|| {
+        item.get("existing_annotations")
+            .and_then(Value::as_array)
+            .and_then(|rows| rows.first())
+            .and_then(annotation_url)
+    });
+    let item_accept = item.clone();
+    let item_reject = item.clone();
+    let proposal_reject = proposal_id.clone();
+    let sid_show = species_sid.to_string();
+    let reaction_show = reaction.to_string();
+    view! {
+        <div class="chip-card-body">
+            <div class="chip-card-title">
+                <b>{display_name(item)}</b>
+                <span class="id">{species_sid.to_string()}</span>
+            </div>
+            {status}
+            <div class="chip-card-actions">
+                {url.map(|href| check_link("Check in database".into(), Some(href)))}
+                {suggested.then(|| view! {
+                    <button class="accept" on:click=move |ev: web_sys::MouseEvent| {
+                        ev.stop_propagation();
+                        submit_engine_review(&item_accept, &proposal_id, "accepted", ctx);
+                    }>"Accept"</button>
+                    <button class="reject" on:click=move |ev: web_sys::MouseEvent| {
+                        ev.stop_propagation();
+                        submit_engine_review(&item_reject, &proposal_reject, "rejected", ctx);
+                    }>"Reject"</button>
+                })}
+                <button class="link" on:click=move |ev: web_sys::MouseEvent| {
+                    ev.stop_propagation();
+                    ctx.pinned.set(None);
+                    ctx.return_to.set(Some(reaction_show.clone()));
+                    ctx.tab.set(Tab::Molecules);
+                    ctx.filter.set(Filter::All);
+                    ctx.selected.set(Some(("species".into(), sid_show.clone())));
+                }>"Show in Molecules list"</button>
+            </div>
+        </div>
+    }
+    .into_any()
+}
+
+#[component]
+fn Details(kind: String, sid: String) -> impl IntoView {
+    let ctx = expect_context::<Ctx>();
+    let current = {
+        let kind = kind.clone();
+        let sid = sid.clone();
+        move || ctx.document.get().and_then(|doc| find_element(&doc, &kind, &sid).cloned())
+    };
+    view! {
+        <div class="details">
+            {move || current().map(|item| {
+                let Some(doc) = ctx.document.get() else { return ().into_any() };
+                let classification = item.get("entity_classification").and_then(Value::as_str).unwrap_or("");
+                view! {
+                    <p>
+                        <b>{display_name(&item)}</b>
+                        " · SId "
+                        <code>{text(&item["identity"], "sid")}</code>
+                        {(!classification.is_empty()).then(|| format!(" · {classification}"))}
+                    </p>
+                    {status_note(&engine_status(&item))}
+                    <AnnotationEditor item=item.clone()/>
+                    <h4>"Suggestions"</h4>
+                    {suggestions_panel(&doc, &item, ctx)}
+                    {rejected_panel(&doc, &item, ctx)}
+                }.into_any()
+            })}
+        </div>
+    }
+}
+
+#[component]
+fn AnnotationEditor(item: Value) -> impl IntoView {
+    let ctx = expect_context::<Ctx>();
+    let add_q = RwSignal::new("is".to_string());
+    let add_text = RwSignal::new(String::new());
+    let add_scope = RwSignal::new("whole_entity".to_string());
+    let add_component = RwSignal::new(String::new());
+    let existing = item.get("existing_annotations").and_then(Value::as_array).cloned().unwrap_or_default();
+    let item_add = item.clone();
+    view! {
+        <div class="annotation">
+            <h4>"Annotation"</h4>
+            <ul class="terms edit">
+                {existing.into_iter().map(|annotation| {
+                    let url = annotation_url(&annotation).unwrap_or_default();
+                    let term = text(&annotation, "term");
+                    let qualifier = text(&annotation, "qualifier");
+                    let label = annotation.get("label").and_then(Value::as_str).unwrap_or("").to_string();
+                    let component = annotation.get("component_name").and_then(Value::as_str).unwrap_or("").to_string();
+                    let item_remove = item.clone();
+                    let annotation_remove = annotation.clone();
+                    view! {
+                        <li>
+                            <select class="qualifier-menu" disabled=true>
+                                <option>{if qualifier.is_empty() { "is".to_string() } else { qualifier.clone() }}</option>
+                            </select>
+                            {if url.is_empty() {
+                                view! { <span>{term.clone()}</span> }.into_any()
+                            } else {
+                                view! { <a href=url.clone() target="_blank" rel="noopener noreferrer">{term.clone()}</a> }.into_any()
+                            }}
+                            {(!label.is_empty()).then(|| view! { <span class="muted">{label.clone()}</span> })}
+                            {(!component.is_empty()).then(|| view! { <span class="muted">{format!("component {component}")}</span> })}
+                            <button
+                                class="link"
+                                title="Record a proposed removal without changing the model"
+                                on:click=move |_| submit_manual_edit(
+                                    &item_remove,
+                                    "remove",
+                                    &text(&annotation_remove, "term"),
+                                    &text(&annotation_remove, "qualifier"),
+                                    annotation_remove.get("scope").and_then(Value::as_str).unwrap_or("whole_entity"),
+                                    annotation_remove.get("component_id").and_then(Value::as_str).unwrap_or(""),
+                                    ctx,
+                                )
+                            >
+                                "Remove"
+                            </button>
+                        </li>
+                    }
+                }).collect_view()}
+            </ul>
+            <div class="add-term">
+                <span class="muted">"Add: this "</span>
+                <select class="qualifier-menu" on:change=move |ev| add_q.set(event_target_value(&ev))>
+                    <option value="is">"is"</option>
+                    <option value="isVersionOf">"is a version of"</option>
+                    <option value="hasPart">"has part"</option>
+                    <option value="isDescribedBy">"is described by"</option>
+                    <option value="isEncodedBy">"is encoded by"</option>
+                    <option value="encodes">"encodes"</option>
+                </select>
+                <input
+                    type="text"
+                    placeholder="CHEBI:15422, uniprot:P12345 or a URL"
+                    prop:value=move || add_text.get()
+                    on:input=move |ev| add_text.set(event_target_value(&ev))
+                />
+                <select on:change=move |ev| add_scope.set(event_target_value(&ev))>
+                    <option value="whole_entity">"Whole entity"</option>
+                    <option value="component">"Component"</option>
+                </select>
+                <input
+                    placeholder="Component id"
+                    prop:value=move || add_component.get()
+                    on:input=move |ev| add_component.set(event_target_value(&ev))
+                />
+                <button on:click=move |_| {
+                    submit_manual_edit(
+                        &item_add,
+                        "add",
+                        &add_text.get(),
+                        &add_q.get(),
+                        &add_scope.get(),
+                        &add_component.get(),
+                        ctx,
+                    );
+                    add_text.set(String::new());
+                }>"Add"</button>
+            </div>
+            <p class="hint">
+                "\"is\" says it is that entry; \"is a version of\" points to a more general one; \"has part\" lists the members of a complex. "
+                "Recorded edits stay distinct from engine recommendations and from annotations already on the model."
+            </p>
+        </div>
+    }
+}
+
+fn suggestions_panel(doc: &Value, item: &Value, ctx: Ctx) -> AnyView {
+    let shown = display_candidates(doc, item);
+    let engine = item.get("engine_result").cloned().unwrap_or(json!({}));
+    let total = engine.get("recommendations").and_then(Value::as_array).map(|v| v.len()).unwrap_or(0)
+        + engine.get("alternatives").and_then(Value::as_array).map(|v| v.len()).unwrap_or(0);
+    if shown.is_empty() {
+        return view! { <p class="muted">"AAAIM has nothing to suggest for this one."</p> }.into_any();
+    }
+    let hidden = total.saturating_sub(shown.len());
+    view! {
+        {shown.into_iter().enumerate().map(|(index, displayed)| {
+            candidate_card(doc, item, displayed, index, ctx)
+        }).collect_view()}
+        {(hidden > 0).then(|| view! {
+            <p class="muted">{format!("Showing a maximum of five candidates. {hidden} further saved candidates remain in the interchange data.")}</p>
+        })}
+    }
+    .into_any()
+}
+
+fn candidate_card(doc: &Value, item: &Value, displayed: Displayed, index: usize, ctx: Ctx) -> AnyView {
+    let group = displayed.group;
+    let proposal_id = text(&group, "proposal_id");
+    let accepted = latest_proposal_state(doc, item, &proposal_id).as_deref() == Some("accepted");
+    let name = proposal_name(&group);
+    let url = proposal_url(&group);
+    let item_accept = item.clone();
+    let item_reject = item.clone();
+    let proposal_accept = proposal_id.clone();
+    let proposal_reject = proposal_id.clone();
+    view! {
+        <div class="cand" class:is-accepted=accepted>
+            <div class="cand-head">
+                <span class="rank">{index + 1}</span>
+                {check_link(name, url)}
+                <span class="ids">{proposal_ids(&group)}</span>
+                {displayed.endorsed.then(|| view! { <span class="badge high">"AAAIM recommendation"</span> })}
+                {if accepted {
+                    view! { <span class="accepted">" Accepted as a review decision"</span> }.into_any()
+                } else {
+                    view! {
+                        <span class="cand-actions">
+                            <button class="accept" on:click=move |_| {
+                                submit_engine_review(&item_accept, &proposal_accept, "accepted", ctx);
+                            }>"Accept"</button>
+                            <button class="reject" title="Not this: do not suggest it again" on:click=move |_| {
+                                submit_engine_review(&item_reject, &proposal_reject, "rejected", ctx);
+                            }>"Reject"</button>
+                        </span>
+                    }.into_any()
+                }}
+            </div>
+            {annotation_list(group.get("annotations"))}
+            {score_line(&group)}
+            {candidate_evidence(item, &group)}
+        </div>
+    }
+    .into_any()
+}
+
+fn rejected_panel(doc: &Value, item: &Value, ctx: Ctx) -> AnyView {
+    let rejected: Vec<Value> = engine_proposals(item)
+        .into_iter()
+        .filter(|group| latest_proposal_state(doc, item, &text(group, "proposal_id")).as_deref() == Some("rejected"))
+        .collect();
+    if rejected.is_empty() {
+        return ().into_any();
+    }
+    view! {
+        <h4>"Rejected"</h4>
+        <ul class="rejected">
+            {rejected.into_iter().map(|group| {
+                let item_restore = item.clone();
+                let proposal_id = text(&group, "proposal_id");
+                view! {
+                    <li>
+                        <span>{proposal_name(&group)}</span>
+                        " "
+                        <span class="ids">{proposal_ids(&group)}</span>
+                        <button class="link" on:click=move |_| {
+                            submit_engine_review(&item_restore, &proposal_id, "unreviewed", ctx);
+                        }>"Restore"</button>
+                    </li>
+                }
+            }).collect_view()}
+        </ul>
+    }
+    .into_any()
+}
+
+#[component]
+fn Help() -> impl IntoView {
+    let ctx = expect_context::<Ctx>();
+    view! {
+        <Show when=move || ctx.help.get()>
+            <div class="about-backdrop" on:click=move |_| ctx.help.set(false)></div>
+            <div class="about help" role="dialog" aria-label="Help">
+                <div class="shortcuts-head">
+                    <h3>"How to use this saved-output review"</h3>
+                    <button class="link" on:click=move |_| ctx.help.set(false)>"Close"</button>
+                </div>
+                <h4>"What it is for"</h4>
+                <p>
+                    "This prototype reviews AAAIM recommendations for molecules and reactions. "
+                    "AAAIM is the annotation engine. The interface follows PathwayAnnotator’s review layout."
+                </p>
+                <h4>"A good way to work"</h4>
+                <ol>
+                    <li>"Open Details to inspect an element’s existing annotation, AAAIM recommendation and ranked alternatives."</li>
+                    <li>"Follow a database link to check the supplied identifier. This prototype does not search external databases."</li>
+                    <li>"Accept or Reject a candidate, or record a manual Add/Remove. These actions record review decisions only."</li>
+                    <li>"Restore a rejected candidate if it should be considered again."</li>
+                    <li>"Use a reaction equation chip to inspect a participating molecule, then return to the reaction."</li>
+                </ol>
+                <h4>"Summary categories"</h4>
+                <ul>
+                    <li><b>"Identified"</b>": the model already has an annotation. Accepting a recommendation does not mark the model as annotated."</li>
+                    <li><b>"Suggested"</b>": AAAIM supplied a recommendation that is still available for review."</li>
+                    <li><b>"Abstained"</b>": AAAIM did not endorse a recommendation. Ranked alternatives may still be shown."</li>
+                    <li><b>"No candidate"</b>": no remaining candidate is available."</li>
+                    <li><b>"Excluded"</b>": the element was structurally excluded."</li>
+                    <li><b>"Error"</b>": a technical failure, unavailable result or unsupported status. Details keep those causes distinct."</li>
+                </ul>
+                <p>
+                    "Retrieval scores and provider confidence are shown with their candidates. They are not PathwayAnnotator "
+                    "high/likely/uncertain confidence levels."
+                </p>
+            </div>
+        </Show>
+    }
+}
+
+#[component]
+fn About() -> impl IntoView {
+    let ctx = expect_context::<Ctx>();
+    view! {
+        <Show when=move || ctx.about.get()>
+            <div class="about-backdrop" on:click=move |_| ctx.about.set(false)></div>
+            <div class="about" role="dialog" aria-label="About">
+                <div class="shortcuts-head">
+                    <h3>"About this review prototype"</h3>
+                    <button class="link" on:click=move |_| ctx.about.set(false)>"Close"</button>
+                </div>
+                <p>
+                    "AAAIM-PathwayAnnotator is an optional AAAIM extension. AAAIM supplies annotation computation. "
+                    "The graphical review workflow is adapted from PathwayAnnotator."
+                </p>
+                <p>
+                    "PathwayAnnotator source: "
+                    <a href="https://github.com/sys-bio/PathwayAnnotator" target="_blank" rel="noopener noreferrer">
+                        "sys-bio/PathwayAnnotator"
+                    </a>
+                    " at revision "
+                    <code>"f3c4448ec78f5bad22b734b076f4e37ab62bd8bd"</code>
+                    " (MIT or Apache-2.0). Copyright (c) 2026 Herbert Sauro."
+                </p>
+                <p>
+                    "This prototype loads synthetic saved interchange results on the local machine. "
+                    "It does not download a knowledge pack, run AAAIM, search online databases, or save SBML."
+                </p>
+            </div>
+        </Show>
+    }
+}
+
+#[derive(Clone)]
+struct Displayed {
+    group: Value,
+    endorsed: bool,
+}
+
+#[derive(Default, Clone, Copy)]
+struct Counts {
+    identified: usize,
+    suggested: usize,
+    abstained: usize,
+    no_candidate: usize,
+    excluded: usize,
+    error: usize,
+    total: usize,
+}
+
+fn display_candidates(document: &Value, element: &Value) -> Vec<Displayed> {
+    let engine = element.get("engine_result").cloned().unwrap_or(json!({}));
+    let recommendations: Vec<Value> = engine
+        .get("recommendations")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|group| latest_proposal_state(document, element, &text(group, "proposal_id")).as_deref() != Some("rejected"))
+        .collect();
+    let alternatives: Vec<Value> = engine
+        .get("alternatives")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|group| latest_proposal_state(document, element, &text(group, "proposal_id")).as_deref() != Some("rejected"))
+        .collect();
+    let mut displayed = Vec::new();
+    if !recommendations.is_empty() {
+        for group in &recommendations {
+            displayed.push(Displayed { group: group.clone(), endorsed: true });
+        }
+        let remaining = if recommendations.len() > DISPLAY_LIMIT {
+            0
+        } else {
+            DISPLAY_LIMIT.saturating_sub(displayed.len())
+        };
+        for group in alternatives.into_iter().take(remaining) {
+            displayed.push(Displayed { group, endorsed: false });
+        }
+    } else {
+        for group in alternatives.into_iter().take(DISPLAY_LIMIT) {
+            displayed.push(Displayed { group, endorsed: false });
+        }
+    }
+    displayed
+}
+
+fn summary_category(document: &Value, element: &Value) -> &'static str {
+    if element.get("existing_annotations").and_then(Value::as_array).is_some_and(|rows| !rows.is_empty()) {
+        return "identified";
+    }
+    let status = engine_status(element);
+    let visible = display_candidates(document, element);
+    match status.as_str() {
+        "recommendation_available" => if visible.is_empty() { "no_candidate" } else { "suggested" },
+        "abstention" => "abstained",
+        "no_candidate" => "no_candidate",
+        "structural_exclusion" => "excluded",
+        _ => "error",
+    }
+}
+
+fn summary_counts(document: &Value, kind: &str) -> Counts {
+    let mut counts = Counts::default();
+    for element in elements_of(document, kind) {
+        counts.total += 1;
+        match summary_category(document, &element) {
+            "identified" => counts.identified += 1,
+            "suggested" => counts.suggested += 1,
+            "abstained" => counts.abstained += 1,
+            "no_candidate" => counts.no_candidate += 1,
+            "excluded" => counts.excluded += 1,
+            _ => counts.error += 1,
+        }
+    }
+    counts
+}
+
+fn filter_keeps(document: &Value, element: &Value, filter: Filter) -> bool {
+    let category = summary_category(document, element);
+    match filter {
+        Filter::All => true,
+        Filter::Review => {
+            category == "suggested"
+                || (category == "abstained" && !display_candidates(document, element).is_empty())
+        }
+        Filter::Identified => category == "identified",
+        Filter::Nothing => category != "identified" && display_candidates(document, element).is_empty(),
+    }
+}
+
+fn latest_proposal_state(document: &Value, element: &Value, proposal_id: &str) -> Option<String> {
+    let sid = text(&element["identity"], "sid");
+    let kind = text(&element["identity"], "element_kind");
+    let mut state = None;
+    for decision in document.get("review_decisions").and_then(Value::as_array).into_iter().flatten() {
+        if text(&decision["element"], "sid") == sid
+            && text(&decision["element"], "element_kind") == kind
+            && decision.get("revision_status").and_then(Value::as_str) == Some("current")
+            && decision.get("proposal_id").and_then(Value::as_str) == Some(proposal_id)
+        {
+            state = Some(text(decision, "state"));
+        }
+    }
+    state
+}
+
+fn engine_proposals(element: &Value) -> Vec<Value> {
+    let engine = element.get("engine_result").cloned().unwrap_or(json!({}));
+    let mut groups = engine.get("recommendations").and_then(Value::as_array).cloned().unwrap_or_default();
+    groups.extend(engine.get("alternatives").and_then(Value::as_array).cloned().unwrap_or_default());
+    groups
+}
+
+fn submit_engine_review(item: &Value, proposal_id: &str, state: &str, ctx: Ctx) {
+    if proposal_id.is_empty() {
+        return;
+    }
     let identity = item["identity"].clone();
-    let revision = text(&identity, "model_revision");
-    let Some(doc) = document.get() else { return };
+    let Some(doc) = ctx.document.get() else { return };
     let decision = json!({
         "decision_id": format!("rev-{}-{}-{}", text(&identity, "sid"), state, js_sys::Date::now() as u64),
         "proposal_id": proposal_id,
         "element": identity,
-        "model_revision": revision,
+        "model_revision": text(&item["identity"], "model_revision"),
         "run_id": text(&doc, "run_id"),
         "state": state,
         "origin": "user_review",
     });
-    post_review(decision, document, message, error);
+    post_review(decision, ctx);
 }
 
 fn submit_manual_edit(
@@ -499,17 +1063,15 @@ fn submit_manual_edit(
     qualifier: &str,
     scope: &str,
     component_id: &str,
-    document: RwSignal<Option<Value>>,
-    message: RwSignal<Option<String>>,
-    error: RwSignal<Option<String>>,
+    ctx: Ctx,
 ) {
     let term = term.trim();
     if term.is_empty() {
-        error.set(Some("Manual edits require an annotation term.".into()));
+        ctx.error.set(Some("Manual edits require an annotation term.".into()));
         return;
     }
     let identity = item["identity"].clone();
-    let Some(doc) = document.get() else { return };
+    let Some(doc) = ctx.document.get() else { return };
     let mut annotation = json!({
         "term": term,
         "qualifier": qualifier,
@@ -521,7 +1083,7 @@ fn submit_manual_edit(
     }
     if scope == "component" {
         if component_id.trim().is_empty() {
-            error.set(Some("Component-scope edits require a component id.".into()));
+            ctx.error.set(Some("Component-scope edits require a component id.".into()));
             return;
         }
         annotation["component_id"] = json!(component_id.trim());
@@ -538,23 +1100,20 @@ fn submit_manual_edit(
             "annotations": [annotation],
         },
     });
-    post_review(decision, document, message, error);
+    post_review(decision, ctx);
 }
 
-fn post_review(
-    decision: Value,
-    document: RwSignal<Option<Value>>,
-    message: RwSignal<Option<String>>,
-    error: RwSignal<Option<String>>,
-) {
+fn post_review(decision: Value, ctx: Ctx) {
     spawn_local(async move {
         match fetch_json("POST", "/api/review", Some(decision.to_string())).await {
             Ok(value) => {
-                document.set(Some(value));
-                error.set(None);
-                message.set(Some("Review decision recorded. Engine recommendations and existing annotations were left unchanged.".into()));
+                ctx.document.set(Some(value));
+                ctx.error.set(None);
+                ctx.message.set(Some(
+                    "Review decision recorded. Engine recommendations, existing annotations and the model were left unchanged.".into(),
+                ));
             }
-            Err(err) => error.set(Some(err)),
+            Err(err) => ctx.error.set(Some(err)),
         }
     });
 }
@@ -596,6 +1155,100 @@ async fn fetch_json(method: &str, url: &str, body: Option<String>) -> Result<Val
     Ok(payload)
 }
 
+fn check_link(label: String, url: Option<String>) -> AnyView {
+    match url {
+        Some(href) => view! {
+            <a href=href target="_blank" rel="noopener noreferrer" on:click=|ev: web_sys::MouseEvent| ev.stop_propagation()>{label}</a>
+        }.into_any(),
+        None => view! { <span>{label}</span> }.into_any(),
+    }
+}
+
+fn annotation_name(annotation: &Value) -> String {
+    annotation
+        .get("label")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| text(annotation, "term"))
+}
+
+fn proposal_name(group: &Value) -> String {
+    if let Some(label) = group.get("label").and_then(Value::as_str).filter(|value| !value.is_empty()) {
+        return label.to_string();
+    }
+    if let Some(annotation) = group.get("annotations").and_then(Value::as_array).and_then(|rows| rows.first()) {
+        return annotation_name(annotation);
+    }
+    text(group, "identity")
+}
+
+fn proposal_ids(group: &Value) -> AnyView {
+    let mut nodes = Vec::new();
+    if let Some(annotations) = group.get("annotations").and_then(Value::as_array) {
+        for annotation in annotations {
+            let term = text(annotation, "term");
+            let url = annotation_url(annotation);
+            nodes.push(check_link(term, url));
+        }
+    }
+    if let Some(component) = group.get("component_name").and_then(Value::as_str) {
+        nodes.push(view! { <span>{format!("component {component}")}</span> }.into_any());
+    }
+    nodes.into_iter().collect_view().into_any()
+}
+
+fn proposal_url(group: &Value) -> Option<String> {
+    group
+        .get("annotations")
+        .and_then(Value::as_array)
+        .and_then(|rows| rows.first())
+        .and_then(annotation_url)
+}
+
+fn annotation_url(annotation: &Value) -> Option<String> {
+    if let Some(uri) = annotation.get("resource_uri").and_then(Value::as_str).filter(|value| !value.is_empty()) {
+        return Some(uri.to_string());
+    }
+    identifiers_org_url(
+        annotation.get("namespace").and_then(Value::as_str),
+        annotation.get("accession").and_then(Value::as_str),
+        annotation.get("term").and_then(Value::as_str),
+    )
+}
+
+fn identifiers_org_url(namespace: Option<&str>, accession: Option<&str>, term: Option<&str>) -> Option<String> {
+    let mut ns = namespace.unwrap_or("").trim().to_string();
+    let mut acc = accession.unwrap_or("").trim().to_string();
+    if (ns.is_empty() || acc.is_empty()) && term.unwrap_or("").contains(':') {
+        let value = term.unwrap_or("");
+        if let Some((left, right)) = value.split_once(':') {
+            ns = left.trim().to_string();
+            acc = right.trim().to_string();
+        }
+    }
+    if ns.is_empty() || acc.is_empty() {
+        return None;
+    }
+    let prefix = match ns.to_ascii_uppercase().as_str() {
+        "CHEBI" => "CHEBI",
+        "UNIPROT" => "uniprot",
+        "NCBI" => "ncbigene",
+        "GO" => "GO",
+        "RHEA" => "RHEA",
+        "PUBMED" => "pubmed",
+        "KEGG" => {
+            if acc.to_ascii_uppercase().starts_with('R') {
+                "kegg.reaction"
+            } else {
+                "kegg.compound"
+            }
+        }
+        _ => return None,
+    };
+    Some(format!("https://identifiers.org/{prefix}:{acc}"))
+}
+
 fn elements_of(document: &Value, kind: &str) -> Vec<Value> {
     document
         .get("elements")
@@ -616,46 +1269,12 @@ fn find_element<'a>(document: &'a Value, kind: &str, sid: &str) -> Option<&'a Va
     })
 }
 
-fn species_names(document: &Value) -> Vec<(String, String)> {
-    elements_of(document, "species")
-        .into_iter()
-        .map(|item| (text(&item["identity"], "sid"), display_name(&item)))
-        .collect()
-}
-
-fn side_chips(participants: &Value, role: &str, names: &[(String, String)]) -> AnyView {
-    let items = participants.get(role).and_then(Value::as_array).cloned().unwrap_or_default();
-    items
-        .into_iter()
-        .enumerate()
-        .map(|(index, participant)| {
-            let sid = text(&participant, "sid");
-            let stoich = participant.get("stoichiometry").and_then(Value::as_f64).unwrap_or(1.0);
-            let name = names
-                .iter()
-                .find(|(item_sid, _)| item_sid == &sid)
-                .map(|(_, name)| name.clone())
-                .unwrap_or_else(|| sid.clone());
-            let label = if (stoich - 1.0).abs() < f64::EPSILON {
-                name
-            } else {
-                format!("{stoich} {name}")
-            };
-            view! {
-                <span class="chip">{label}</span>
-                {(index + 1 < participants.get(role).and_then(Value::as_array).map(|v| v.len()).unwrap_or(0)).then_some(" + ")}
-            }
-        })
-        .collect_view()
-        .into_any()
-}
-
 fn annotation_list(value: Option<&Value>) -> AnyView {
     let Some(Value::Array(items)) = value else {
-        return view! { <p class="muted">"None."</p> }.into_any();
+        return ().into_any();
     };
     if items.is_empty() {
-        return view! { <p class="muted">"None."</p> }.into_any();
+        return ().into_any();
     }
     view! {
         <ul class="terms">
@@ -668,10 +1287,11 @@ fn annotation_list(value: Option<&Value>) -> AnyView {
 }
 
 fn annotation_text(annotation: &Value) -> String {
-    let mut parts = vec![text(annotation, "term")];
+    let mut parts = Vec::new();
     if let Some(label) = annotation.get("label").and_then(Value::as_str) {
         parts.push(label.to_string());
     }
+    parts.push(text(annotation, "term"));
     if let Some(qualifier) = annotation.get("qualifier").and_then(Value::as_str) {
         parts.push(format!("qualifier {qualifier}"));
     }
@@ -680,37 +1300,6 @@ fn annotation_text(annotation: &Value) -> String {
     if let Some(component) = annotation.get("component_id").and_then(Value::as_str) {
         let name = annotation.get("component_name").and_then(Value::as_str).unwrap_or(component);
         parts.push(format!("component {name} ({component})"));
-    }
-    if let Some(score) = annotation.get("retrieval_score") {
-        parts.push(format!("retrieval score {score}"));
-    }
-    parts.join(" · ")
-}
-
-fn proposal_title(group: &Value) -> String {
-    if let Some(identity) = group.get("identity").and_then(Value::as_str) {
-        return identity.to_string();
-    }
-    group
-        .get("annotations")
-        .and_then(Value::as_array)
-        .and_then(|items| items.first())
-        .map(|annotation| text(annotation, "term"))
-        .unwrap_or_else(|| "candidate".into())
-}
-
-fn proposal_meta(group: &Value) -> String {
-    let mut parts = Vec::new();
-    if let Some(rank) = group.get("identity_rank") {
-        parts.push(format!("identity rank {rank}"));
-    }
-    if let Some(scope) = group.get("scope").and_then(Value::as_str) {
-        parts.push(format!("scope {scope}"));
-    }
-    if let Some(component) = group.get("component_id").and_then(Value::as_str) {
-        let name = group.get("component_name").and_then(Value::as_str).unwrap_or(component);
-        let kind = group.get("component_type").and_then(Value::as_str).unwrap_or("component");
-        parts.push(format!("{kind} {name} ({component})"));
     }
     parts.join(" · ")
 }
@@ -742,132 +1331,57 @@ fn score_line(group: &Value) -> AnyView {
         }
     }
     if parts.is_empty() {
-        view! { <p class="muted">"No score supplied."</p> }.into_any()
+        ().into_any()
     } else {
         view! { <p class="muted">{parts.join(" · ")}</p> }.into_any()
     }
 }
 
-fn evidence_panel(engine: Option<&Value>) -> AnyView {
-    let Some(engine) = engine else {
-        return ().into_any();
-    };
-    let evidence = engine.get("evidence").and_then(Value::as_array);
-    let comments = engine.get("comments").and_then(Value::as_array);
-    view! {
-        <h4>"Evidence and comments"</h4>
-        {match evidence {
-            Some(rows) if !rows.is_empty() => view! {
-                <ul class="evidence">
-                    {rows.iter().map(|row| {
-                        let kegg = text(row, "kegg_id");
-                        let name = row.get("name").and_then(Value::as_str).unwrap_or("");
-                        let score = row.get("fused_score").map(|value| format!(" · retrieval score {value}")).unwrap_or_default();
-                        view! { <li>{format!("{kegg} {name}{score}")}</li> }
-                    }).collect_view()}
-                </ul>
-            }.into_any(),
-            _ => view! { <p class="muted">"No retrieval evidence supplied."</p> }.into_any(),
-        }}
-        {match comments {
-            Some(rows) if !rows.is_empty() => view! {
-                <ul class="evidence">
-                    {rows.iter().map(|row| view! { <li>{row.as_str().unwrap_or("").to_string()}</li> }).collect_view()}
-                </ul>
-            }.into_any(),
-            _ => ().into_any(),
-        }}
-        {engine.get("error").and_then(Value::as_str).map(|error| view! { <p class="error">{error.to_string()}</p> })}
-        {engine.get("exclusion_reason").and_then(Value::as_str).map(|reason| view! { <p class="muted">{reason.to_string()}</p> })}
-        {engine.get("identity_reason").and_then(Value::as_str).map(|reason| view! { <p class="muted">{reason.to_string()}</p> })}
+fn candidate_evidence(item: &Value, group: &Value) -> AnyView {
+    let mut notes = Vec::new();
+    if let Some(reason) = group.get("identity_reason").and_then(Value::as_str) {
+        notes.push(reason.to_string());
     }
-    .into_any()
-}
-
-fn provenance_panel(item: &Value) -> AnyView {
-    let provenance = item.get("engine_result").and_then(|engine| engine.get("provenance"));
-    match provenance {
-        Some(value) if !value.is_null() && value != &json!({}) => {
-            view! {
-                <h4>"Provenance"</h4>
-                <p class="muted">{value.to_string()}</p>
-            }
-            .into_any()
-        }
-        _ => view! {
-            <h4>"Provenance"</h4>
-            <p class="muted">"No additional provenance supplied."</p>
-        }
-        .into_any(),
+    if let Some(summary) = group.get("reasoning_summary").and_then(Value::as_str) {
+        notes.push(summary.to_string());
     }
-}
-
-fn review_panel(document: Option<&Value>, kind: &str, sid: &str) -> AnyView {
-    let Some(document) = document else {
-        return view! { <p class="muted">"Unreviewed."</p> }.into_any();
-    };
-    let decisions: Vec<&Value> = document
-        .get("review_decisions")
+    let terms: Vec<String> = group
+        .get("annotations")
         .and_then(Value::as_array)
-        .map(|items| {
-            items
-                .iter()
-                .filter(|decision| {
-                    text(&decision["element"], "element_kind") == kind
-                        && text(&decision["element"], "sid") == sid
-                        && decision.get("revision_status").and_then(Value::as_str) == Some("current")
-                })
-                .collect()
-        })
+        .map(|rows| rows.iter().map(|row| text(row, "term")).collect())
         .unwrap_or_default();
-    if decisions.is_empty() {
-        return view! { <p class="muted">"Unreviewed."</p> }.into_any();
+    if let Some(evidence) = item.get("engine_result").and_then(|engine| engine.get("evidence")).and_then(Value::as_array) {
+        for row in evidence {
+            let kegg = text(row, "kegg_id");
+            if terms.iter().any(|term| term == &kegg || term == &format!("KEGG:{kegg}")) {
+                let name = row.get("name").and_then(Value::as_str).unwrap_or("");
+                let score = row.get("fused_score").map(|value| format!(" · retrieval score {value}")).unwrap_or_default();
+                notes.push(format!("{kegg} {name}{score}"));
+            }
+        }
     }
-    view! {
-        <ul class="terms">
-            {decisions.into_iter().map(|decision| {
-                let state = text(decision, "state");
-                let origin = text(decision, "origin");
-                let proposal = decision.get("proposal_id").and_then(Value::as_str).unwrap_or("manual");
-                view! { <li>{format!("{state} · {origin} · {proposal}")}</li> }
-            }).collect_view()}
-        </ul>
+    if notes.is_empty() {
+        if let Some(comments) = item.get("engine_result").and_then(|engine| engine.get("comments")).and_then(Value::as_array) {
+            for comment in comments.iter().take(2) {
+                if let Some(text) = comment.as_str() {
+                    notes.push(text.to_string());
+                }
+            }
+        }
     }
-    .into_any()
-}
-
-fn latest_review(document: Option<&Value>, kind: &str, sid: &str) -> Option<String> {
-    let document = document?;
-    document
-        .get("review_decisions")?
-        .as_array()?
-        .iter()
-        .rev()
-        .find(|decision| {
-            text(&decision["element"], "element_kind") == kind
-                && text(&decision["element"], "sid") == sid
-                && decision.get("revision_status").and_then(Value::as_str) == Some("current")
-        })
-        .map(|decision| text(decision, "state"))
-}
-
-fn proposal_accepted(document: Option<&Value>, item: &Value, proposal_id: &str) -> bool {
-    let Some(document) = document else { return false };
-    let sid = text(&item["identity"], "sid");
-    let kind = text(&item["identity"], "element_kind");
-    document
-        .get("review_decisions")
-        .and_then(Value::as_array)
-        .map(|items| {
-            items.iter().any(|decision| {
-                text(&decision["element"], "sid") == sid
-                    && text(&decision["element"], "element_kind") == kind
-                    && decision.get("proposal_id").and_then(Value::as_str) == Some(proposal_id)
-                    && decision.get("state").and_then(Value::as_str) == Some("accepted")
-                    && decision.get("revision_status").and_then(Value::as_str) == Some("current")
-            })
-        })
-        .unwrap_or(false)
+    if let Some(error) = item.get("engine_result").and_then(|engine| engine.get("error")).and_then(Value::as_str) {
+        notes.push(error.to_string());
+    }
+    if notes.is_empty() {
+        ().into_any()
+    } else {
+        view! {
+            <ul class="evidence">
+                {notes.into_iter().map(|note| view! { <li>{note}</li> }).collect_view()}
+            </ul>
+        }
+        .into_any()
+    }
 }
 
 fn engine_status(item: &Value) -> String {
@@ -893,20 +1407,35 @@ fn status_label(status: &str) -> &'static str {
 
 fn status_note(status: &str) -> AnyView {
     match status {
-        "abstention" => view! { <p class="muted">"The engine abstained. This is not a successful annotation."</p> }.into_any(),
+        "abstention" => view! { <p class="muted">"AAAIM abstained. Ranked alternatives, if supplied, are not engine-endorsed recommendations."</p> }.into_any(),
         "structural_exclusion" => view! { <p class="muted">"This element was structurally excluded. This is not a successful annotation."</p> }.into_any(),
         "no_candidate" => view! { <p class="muted">"No candidate was returned."</p> }.into_any(),
         "technical_failure" => view! { <p class="muted">"Annotation failed technically. No recommendation is available."</p> }.into_any(),
         "unavailable" => view! { <p class="muted">"No saved result is available for this element."</p> }.into_any(),
+        "unsupported" => view! { <p class="muted">"The saved result uses an unsupported status."</p> }.into_any(),
         _ => ().into_any(),
     }
 }
 
-fn status_dot(status: &str) -> &'static str {
-    match status {
-        "recommendation_available" => "high",
-        "abstention" | "technical_failure" => "uncertain",
+fn category_class(category: &str) -> &'static str {
+    match category {
+        "identified" => "done",
+        "suggested" => "high",
+        "abstained" => "abstained",
+        "excluded" => "excluded",
+        "error" => "error",
         _ => "",
+    }
+}
+
+fn category_label(category: &str) -> &'static str {
+    match category {
+        "identified" => "Identified",
+        "suggested" => "Suggested",
+        "abstained" => "Abstained",
+        "no_candidate" => "No candidate",
+        "excluded" => "Excluded",
+        _ => "Error",
     }
 }
 

@@ -1,8 +1,8 @@
 # AAAIM-PathwayAnnotator roadmap
 
-**Version 1.4 · 2026-12-30**
+**Version 1.6 · 2026-12-30**
 
-The Project Maintainer approved the scope revision in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) and the GUI integration architecture in [D014](DECISIONS.md#d014-gui-integration-architecture). Phase 1 was independently accepted and Gate 1 approved. Phase 2A was independently accepted and Gate 2 approved. Phase 3 is complete and awaits independent review. Phase 4 requires explicit authorization. [Project status](PROJECT_STATUS.md) · [Architecture report](reports/phase_1_report.md) · [Interchange contract](interchange_contract.md) · [Phase 3 report](reports/phase_3_report.md)
+The Project Maintainer approved the scope revision in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) and the GUI integration architecture in [D014](DECISIONS.md#d014-gui-integration-architecture). Phase 1 was independently accepted and Gate 1 approved. Phase 2A was independently accepted and Gate 2 approved. The Project Maintainer granted manual Gate 3 approval. Formal closure is pending correction and technical re-verification of review-state synchronization. Phase 4 requires separate approval of its implementation plan. [Project status](PROJECT_STATUS.md) · [Architecture report](reports/phase_1_report.md) · [Interchange contract](interchange_contract.md) · [Phase 3 revision report](reports/phase_3_revision_report.md#10-independent-technical-review)
 
 ## 1. Purpose and scope
 
@@ -63,7 +63,7 @@ Use saved AAAIM outputs or cleared fixtures to build the smallest useful Pathway
 
 **Deliverable** — A working review prototype that operates on saved outputs independently of live inference.
 
-**Gate 3** — Approve the workflow and verify that it accurately presents AAAIM results. Phase 3 is submitted for independent review. Gate 3 remains unapproved. [Phase 3 report](reports/phase_3_report.md)
+**Gate 3** — Manual approval granted. Formal closure awaits correction and re-verification of stale GUI review state after overlapping review actions. [Phase 3 report](reports/phase_3_report.md) · [Technical review](reports/phase_3_revision_report.md#10-independent-technical-review)
 
 ### Phase 4 — Live AAAIM integration
 
@@ -84,6 +84,7 @@ Validate software behavior using existing cleared AAAIM case studies, fixtures a
 | Annotation parity | Equivalent standalone and GUI-integrated inputs and configurations produce equivalent results, accounting for documented stochastic behavior. |
 | Candidate fidelity | Identifiers, ranks, evidence and provenance appear correctly. |
 | Review correctness | Acceptance, rejection and editing produce the intended changes and status. |
+| Annotation progress | Regression and integration tests verify that applying, removing or undoing annotations updates the overview bars, list indicators, filters and Details from the working model, and that the UI distinguishes applied changes from changes saved to disk. |
 | Entity coverage | Supported chemicals, proteins, genes, complexes and reactions are represented correctly. |
 | Existing annotations | Preexisting annotations survive unless explicitly edited. |
 | SBML fidelity | Mathematics, biological semantics, identifiers, compartments, reaction definitions and supported metadata survive round-trip. |
@@ -106,7 +107,77 @@ Address platforms, local and external model configuration, installation, depende
 
 **Gate 6** — The Project Maintainer must approve merging, tagging, publishing or releasing the extension.
 
-## 4. Historical scope and revision record
+## 4. Deferred completed-application features
+
+These original PathwayAnnotator features are desired for the completed AAAIM-PathwayAnnotator application. They are deferred beyond the current Phase 3 revision cycle. Current exclusion is not a permanent design decision. BioModels integration, pack-dependent functionality and analytics remain outside the currently approved scope.
+
+### Online database search
+
+- **Intended functionality.** Allow users to search relevant external annotation databases during manual curation.
+- **Dependencies and prerequisites.** Live network access, explicit user-initiated search, database selection, and a policy for which AAAIM entity types may be searched.
+- **Proposed implementation phase.** Phase 4 or a later authorized curation phase, after saved-output review is accepted.
+- **Contract or architectural changes.** Search results must enter the review workflow without mutating engine recommendations. Provenance must record that a term came from user search rather than AAAIM.
+- **Outstanding decisions.** Which databases and namespaces are in scope; whether search is limited to identifiers.org-supported resources; how search hits become reviewable proposals.
+
+### Open model
+
+- **Intended functionality.** Support opening biological model files through the GUI.
+- **Dependencies and prerequisites.** Python model ownership from D014, SBML/Antimony reading, and a snapshot of model identity, compartments, species, reactions and existing annotations.
+- **Proposed implementation phase.** Phase 4.
+- **Contract or architectural changes.** Replace fixture snapshots with model-derived snapshots. Preserve SBML SId identity. Do not treat list position as identity.
+- **Outstanding decisions.** Supported model formats; handling of invalid or unsupported SBML; whether opening a model immediately starts AAAIM.
+
+### Save annotated model
+
+- **Intended functionality.** Support saving and exporting reviewed annotations to SBML.
+- **Dependencies and prerequisites.** Model mutation, complete assertion validation, and a rule for applying accepted review decisions separately from engine recommendations.
+- **Proposed implementation phase.** Phase 4.
+- **Contract or architectural changes.** Export must write only authorized annotation changes and keep review state distinguishable from engine predictions.
+- **Outstanding decisions.** How rejected or restored candidates affect the export workflow, and how to implement MIRIAM/SBML annotation writing.
+
+**Annotation progress must reflect user-approved annotations.** Once model annotation application is supported:
+
+- Accepting a recommendation should apply the approved change to the working model and visibly advance annotation progress when it identifies an element.
+- Successfully applying a manual annotation updates identification counts from the working model. Removing or undoing an annotation recomputes those counts from the remaining annotations.
+- The overview bars, list status indicators, filters and Details panel stay synchronized with the current working model state.
+- The GUI distinguishes annotations applied to the working model from annotations saved to disk. A failed save must leave applied changes visibly unsaved.
+- Add regression and integration tests for this behavior when annotation application and saving are implemented.
+
+Phase 3 acceptance records a review decision and leaves the Identified count unchanged. It remains the expected saved-output prototype behavior.
+
+### Undo/Redo
+
+- **Intended functionality.** Support reversal and restoration of user annotation-editing actions.
+- **Dependencies and prerequisites.** A session history of review or model-edit actions. Original PathwayAnnotator undo operates on model edits.
+- **Proposed implementation phase.** Phase 4, with model editing and export.
+- **Contract or architectural changes.** Review history must remain reconstructable. Undo must not rewrite engine results.
+- **Outstanding decisions.** Whether undo applies to review decisions only, or also to later SBML mutations.
+
+### Compartments tab
+
+- **Intended functionality.** Support inspection and manual curation of compartment annotations.
+- **Dependencies and prerequisites.** Compartment identity in the snapshot or model, existing GO or other compartment annotations, and manual edit controls.
+- **Proposed implementation phase.** Phase 4 or a dedicated later GUI phase.
+- **Contract or architectural changes.** `compartment` is already an allowed element kind. Automated AAAIM compartment annotation is not assumed.
+- **Outstanding decisions.** Evaluate automated annotation support separately from manual curation. Do not reuse PathwayAnnotator pack compartment suggestions unless separately authorized.
+
+### Model tab
+
+- **Intended functionality.** Support inspection and manual curation of model-level annotations and metadata.
+- **Dependencies and prerequisites.** Model identity, existing model annotations, and later model mutation.
+- **Proposed implementation phase.** Phase 4 or a dedicated later GUI phase.
+- **Contract or architectural changes.** Model-level annotations are not currently first-class interchange elements.
+- **Outstanding decisions.** Which metadata fields are in scope; whether Europe PMC or other live lookups are permitted.
+
+### Bulk high-confidence acceptance
+
+- **Intended functionality.** Allow acceptance of multiple eligible AAAIM recommendations in one action, after a scientifically justified eligibility policy exists.
+- **Dependencies and prerequisites.** An AAAIM-specific eligibility policy. PathwayAnnotator high-confidence thresholds must not be transferred. Retrieval scores and provider confidence must not be treated as calibrated probabilities unless separately established.
+- **Proposed implementation phase.** After the eligibility policy is approved. Not part of the current Phase 3 revisions.
+- **Contract or architectural changes.** Bulk acceptance must still construct complete assertions from each proposal and leave engine results unchanged until export is authorized.
+- **Outstanding decisions.** Eligibility criteria; whether abstentions or alternatives can ever qualify; how bulk acceptance interacts with existing model annotations.
+
+## 5. Historical scope and revision record
 
 The competitive benchmark and hybrid workstreams are superseded. Historical benchmark reproduction, shared comparative datasets, exposure and model-family clustering, competitive accuracy and non-inferiority testing, engine superiority gates, complementarity and oracle-union work, hybrid retrieval, cascades, routing and hybrid validation are outside the active roadmap. They require an explicit future scope change to return. [Historical roadmap v0.7](https://github.com/janisshin/AAAIM-PathwayAnnotator/blob/82ce6ce0228ba109251db21d6a23844ed92ef941/docs/ROADMAP.md)
 
@@ -119,3 +190,7 @@ Roadmap v1.2 records Phase 1 acceptance, Gate 1 approval, D014 and the Phase 2 i
 Roadmap v1.3 records Phase 2 independent review, withheld Gate 2 approval, and Phase 2A contract-integrity corrections. [Phase 2 review](reviews/phase_2_review.md) · [Phase 2A report](reports/phase_2a_report.md)
 
 Roadmap v1.4 records Phase 2A acceptance, Gate 2 approval, and the Phase 3 saved-output GUI review prototype submitted for independent review. Future phase objectives are unchanged. [Phase 2A review](reviews/phase_2a_review.md) · [Phase 3 report](reports/phase_3_report.md)
+
+Roadmap v1.5 records the approved Phase 3 GUI revisions and the deferred completed-application features. Gate 3 remains unapproved. Phase 4 remains unauthorized. [Phase 3 revision report](reports/phase_3_revision_report.md)
+
+Roadmap v1.6 records the Project Maintainer’s manual approval and the outstanding Gate 3 technical finding. It defines annotation progress relative to the working model and adds verification requirements for model application and saving. [Annotation progress](#save-annotated-model) · [Technical review](reports/phase_3_revision_report.md#10-independent-technical-review)
