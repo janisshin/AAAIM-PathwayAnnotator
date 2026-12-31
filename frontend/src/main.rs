@@ -11,6 +11,9 @@ use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::{spawn_local, JsFuture};
 use web_sys::{Headers, Request, RequestInit, Response};
 
+mod session_log;
+use session_log::{SessionLog, SessionLogPanel, Severity};
+
 const DISPLAY_LIMIT: usize = 5;
 
 fn main() {
@@ -36,8 +39,7 @@ enum Filter {
 #[derive(Clone, Copy)]
 struct Ctx {
     document: RwSignal<Option<Value>>,
-    error: RwSignal<Option<String>>,
-    message: RwSignal<Option<String>>,
+    log: SessionLog,
     tab: RwSignal<Tab>,
     filter: RwSignal<Filter>,
     selected: RwSignal<Option<(String, String)>>,
@@ -53,8 +55,7 @@ struct Ctx {
 fn App() -> impl IntoView {
     let ctx = Ctx {
         document: RwSignal::new(None),
-        error: RwSignal::new(None),
-        message: RwSignal::new(None),
+        log: SessionLog::new(),
         tab: RwSignal::new(Tab::Molecules),
         filter: RwSignal::new(Filter::All),
         selected: RwSignal::new(None),
@@ -66,15 +67,21 @@ fn App() -> impl IntoView {
         importing: RwSignal::new(false),
     };
     provide_context(ctx);
+    ctx.log.write(Severity::Info, "Application initialized.");
 
     Effect::new(move |_| {
         spawn_local(async move {
             match fetch_json("GET", "/api/contract", None, None).await {
                 Ok(value) => {
+                    let initial = if imported_model(&value) {
+                        "Current imported model session loaded."
+                    } else {
+                        "Saved-output review session loaded."
+                    };
                     ctx.document.set(Some(value));
-                    ctx.error.set(None);
+                    ctx.log.write(Severity::Info, initial);
                 }
-                Err(err) => ctx.error.set(Some(err)),
+                Err(err) => log_failure(ctx.log, "Could not load the model session", err),
             }
             ctx.loading.set(false);
         });
@@ -127,6 +134,7 @@ fn App() -> impl IntoView {
             </span>
         </header>
         <main>
+            <SessionLogPanel log=ctx.log/>
             <p class="notice">{move || {
                 if ctx.document.with(|doc| doc.as_ref().is_some_and(imported_model)) {
                     "Local SBML model · Read-only · AAAIM annotation not run"
@@ -141,7 +149,6 @@ fn App() -> impl IntoView {
             <Show when=move || ctx.loading.get()>
                 <p class="loading">"Loading saved interchange results…"</p>
             </Show>
-            {move || ctx.error.get().map(|err| view! { <p class="error">{err}</p> })}
             <Show when=move || ctx.document.get().is_some()>
                 <Show when=move || ctx.document.with(|doc| !doc.as_ref().is_some_and(imported_model))>
                     <Intro/>
@@ -150,9 +157,6 @@ fn App() -> impl IntoView {
                 <Tabs/>
                 <ItemList/>
             </Show>
-            {move || ctx.message.get().map(|text| view! {
-                <div class="message" role="status">{text}</div>
-            })}
             <Help/>
             <About/>
         </main>
@@ -1148,7 +1152,7 @@ fn submit_manual_edit(
 ) {
     let term = term.trim();
     if term.is_empty() {
-        ctx.error.set(Some("Manual edits require an annotation term.".into()));
+        ctx.log.write(Severity::Warning, "Manual edits require an annotation term.");
         return;
     }
     let identity = item["identity"].clone();
@@ -1164,7 +1168,7 @@ fn submit_manual_edit(
     }
     if scope == "component" {
         if component_id.trim().is_empty() {
-            ctx.error.set(Some("Component-scope edits require a component id.".into()));
+            ctx.log.write(Severity::Warning, "Component-scope edits require a component ID.");
             return;
         }
         annotation["component_id"] = json!(component_id.trim());
@@ -1214,12 +1218,10 @@ fn apply_snapshot(ctx: Ctx, next: Value) -> bool {
     true
 }
 
-fn request_error(ctx: Ctx, base: &Value, error: String) {
-    if ctx.document.with_untracked(|doc| {
+fn is_current_session(ctx: Ctx, base: &Value) -> bool {
+    ctx.document.with_untracked(|doc| {
         doc.as_ref().is_some_and(|current| current["session"]["id"] == base["session"]["id"])
-    }) {
-        ctx.error.set(Some(error));
-    }
+    })
 }
 
 fn open_model(file: web_sys::File, ctx: Ctx) {
@@ -1237,11 +1239,14 @@ fn open_model(file: web_sys::File, ctx: Ctx) {
         match fetch_json("POST", "/api/model", Some((&body, "application/octet-stream")), Some(&base)).await {
             Ok(value) => {
                 if apply_snapshot(ctx, value) {
-                    ctx.error.set(None);
-                    ctx.message.set(Some("Model opened.".into()));
+                    ctx.log.write(Severity::Info, "Previous model session replaced.");
+                    ctx.log.write(Severity::Success, "Local SBML model imported.");
                 }
             }
-            Err(err) => request_error(ctx, &base, err),
+            Err(err) if is_current_session(ctx, &base) => {
+                log_failure(ctx.log, "Model import failed", err);
+            }
+            Err(_) => {}
         }
         ctx.importing.set(false);
     });
@@ -1256,59 +1261,109 @@ fn post_review(decision: Value, ctx: Ctx) {
         let body = JsValue::from_str(&decision.to_string());
         match fetch_json("POST", "/api/review", Some((&body, "application/json")), Some(&base)).await {
             Ok(value) => {
-                if !apply_snapshot(ctx, value) {
+                if !is_current_session(ctx, &base) || value["session"]["id"] != base["session"]["id"] {
                     return;
                 }
-                ctx.error.set(None);
-                ctx.message.set(Some(
-                    "Review decision recorded. Engine recommendations, existing annotations and the model were left unchanged.".into(),
-                ));
+                let previous = ctx.document.with_untracked(|doc| {
+                    doc.as_ref().and_then(|doc| doc["review_decisions"].as_array()).map_or(0, Vec::len)
+                });
+                let messages: Vec<_> = value["review_decisions"].as_array().into_iter()
+                    .flatten().skip(previous).map(review_message).collect();
+                if apply_snapshot(ctx, value) {
+                    for message in messages {
+                        ctx.log.write(Severity::Success, message);
+                    }
+                }
             }
-            Err(err) => request_error(ctx, &base, err),
+            Err(err) if is_current_session(ctx, &base) => {
+                log_failure(ctx.log, "Review decision could not be recorded", err);
+            }
+            Err(_) => {}
         }
     });
 }
 
+fn review_message(decision: &Value) -> &'static str {
+    match decision["state"].as_str() {
+        Some("accepted") => "Recommendation accepted for review.",
+        Some("rejected") => "Recommendation rejected.",
+        Some("unreviewed") => "Recommendation restored.",
+        Some("manually_edited") => match decision["proposed_change"]["operation"].as_str() {
+            Some("add") => "Manual annotation addition recorded for review.",
+            Some("remove") => "Manual annotation removal recorded for review.",
+            _ => "Manual annotation edit recorded for review.",
+        },
+        _ => "Review decision recorded.",
+    }
+}
+
+enum RequestError {
+    Request,
+    Connection,
+    Response,
+    Http { status: u16, code: String, import_reason: Option<String> },
+}
+
+fn log_failure(log: SessionLog, action: &str, error: RequestError) {
+    let (severity, reason) = match &error {
+        RequestError::Request => (Severity::Error, "The local request could not be prepared."),
+        RequestError::Connection => (Severity::Error, "The local bridge could not be reached."),
+        RequestError::Response => (Severity::Error, "The local bridge returned an unreadable response."),
+        RequestError::Http { status: 409, code, .. } => {
+            let reason = if code == "snapshot_conflict" {
+                "Session conflict. Review state changed before the request completed. Reload the page and retry."
+            } else {
+                "The model session is no longer active. Reload the page to reconnect."
+            };
+            (Severity::Warning, reason)
+        }
+        RequestError::Http { status: 413, .. } => (Severity::Error, "The request exceeded the bridge size limit."),
+        RequestError::Http { status: 403, .. } => (Severity::Error, "The local bridge rejected the request origin."),
+        RequestError::Http { import_reason: Some(reason), .. } => (Severity::Error, reason.as_str()),
+        RequestError::Http { .. } => (Severity::Error, "The local bridge rejected the request."),
+    };
+    log.write(severity, format!("{action}. {reason}"));
+}
+
 async fn fetch_json(
     method: &str, url: &str, body: Option<(&JsValue, &str)>, base: Option<&Value>,
-) -> Result<Value, String> {
+) -> Result<Value, RequestError> {
     let opts = RequestInit::new();
     opts.set_method(method);
     opts.set_mode(web_sys::RequestMode::SameOrigin);
     if let Some((body, content_type)) = body {
         opts.set_body(body);
-        let headers = Headers::new().map_err(|err| format!("{err:?}"))?;
-        headers.set("Content-Type", content_type).map_err(|err| format!("{err:?}"))?;
+        let headers = Headers::new().map_err(|_| RequestError::Request)?;
+        headers.set("Content-Type", content_type).map_err(|_| RequestError::Request)?;
         if let Some(document) = base {
             let session = &document["session"];
-            headers.set("X-Model-Session", &text(session, "id")).map_err(|err| format!("{err:?}"))?;
-            headers.set("X-Model-Snapshot", &session["snapshot"].to_string()).map_err(|err| format!("{err:?}"))?;
+            headers.set("X-Model-Session", &text(session, "id")).map_err(|_| RequestError::Request)?;
+            headers.set("X-Model-Snapshot", &session["snapshot"].to_string()).map_err(|_| RequestError::Request)?;
         }
         opts.set_headers(&headers);
     }
-    let request = Request::new_with_str_and_init(url, &opts).map_err(|err| format!("{err:?}"))?;
-    let window = web_sys::window().ok_or_else(|| "browser window is unavailable".to_string())?;
+    let request = Request::new_with_str_and_init(url, &opts).map_err(|_| RequestError::Request)?;
+    let window = web_sys::window().ok_or(RequestError::Request)?;
     let response_value = JsFuture::from(window.fetch_with_request(&request))
         .await
-        .map_err(|err| format!("{err:?}"))?;
+        .map_err(|_| RequestError::Connection)?;
     let response: Response = response_value
         .dyn_into()
-        .map_err(|_| "response conversion failed".to_string())?;
-    let text_value = JsFuture::from(response.text().map_err(|err| format!("{err:?}"))?)
+        .map_err(|_| RequestError::Response)?;
+    let text_value = JsFuture::from(response.text().map_err(|_| RequestError::Response)?)
         .await
-        .map_err(|err| format!("{err:?}"))?;
-    let text = text_value
-        .as_string()
-        .ok_or_else(|| "response text was not a string".to_string())?;
-    let payload: Value = serde_json::from_str(&text).map_err(|err| err.to_string())?;
+        .map_err(|_| RequestError::Response)?;
+    let response_text = text_value.as_string().ok_or(RequestError::Response)?;
+    let payload = serde_json::from_str::<Value>(&response_text);
     if !response.ok() {
-        let message = payload
-            .get("error")
-            .and_then(Value::as_str)
-            .unwrap_or("request failed");
-        return Err(message.to_string());
+        let fields = payload.unwrap_or(Value::Null);
+        return Err(RequestError::Http {
+            status: response.status(),
+            code: text(&fields, "code"),
+            import_reason: fields["import_reason"].as_str().map(str::to_owned),
+        });
     }
-    Ok(payload)
+    payload.map_err(|_| RequestError::Response)
 }
 
 fn check_link(label: String, url: Option<String>) -> AnyView {

@@ -110,6 +110,15 @@ def test_late_review_response_cannot_roll_back_the_gui(bridge_url):
                 await playwright.expect(row(page, "P53").locator(".details")).to_contain_text("AAAIM recommendation")
                 await playwright.expect(progress).to_contain_text("suggested 2")
                 await playwright.expect(progress).to_contain_text("2 of 7 identified")
+                log = page.locator(".session-log-entry")
+                await playwright.expect(log.filter(has_text="Recommendation rejected.")).to_have_count(2)
+                await playwright.expect(log.last).to_contain_text("Recommendation restored.")
+                gene = row(page, "P53")
+                await gene.locator(".row").get_by_role("button", name="Accept", exact=True).click()
+                await playwright.expect(log.last).to_contain_text("Recommendation accepted for review.")
+                await gene.get_by_placeholder("CHEBI:15422, uniprot:P12345 or a URL").fill("UNIPROT:P04637")
+                await gene.get_by_role("button", name="Add", exact=True).click()
+                await playwright.expect(log.last).to_contain_text("Manual annotation addition recorded for review.")
             finally:
                 await browser.close()
 
@@ -214,9 +223,13 @@ def test_open_sbml_replaces_session_and_discards_late_review_response(bridge_url
                     page.once("dialog", lambda dialog: dialog.accept())
                     await upload(source)
                     await playwright.expect(page.locator(".file")).to_contain_text("Synthetic import model")
+                    log = page.locator(".session-log-entry")
+                    await playwright.expect(log.last).to_contain_text("Local SBML model imported.")
+                    logged_before_stale = await log.all_text_contents()
                     release.set()
                     await page.wait_for_function("window.reviewBodies.length === 2")
                     assert await page.evaluate("window.reviewBodies") == [2, 1]
+                    assert await log.all_text_contents() == logged_before_stale
                     await playwright.expect(page.locator(".file")).to_contain_text("Synthetic import model")
                     await playwright.expect(page.locator(".progress").first).to_contain_text("1 of 3 identified")
                     await playwright.expect(page.locator(".progress").first).to_contain_text("Not run 2")
@@ -240,7 +253,7 @@ def test_open_sbml_replaces_session_and_discards_late_review_response(bridge_url
                     await playwright.expect(row(page, "S_IN").locator(".details")).to_contain_text("AAAIM annotation not run")
 
                     await upload(b"This is not SBML.")
-                    await playwright.expect(page.locator("p.error")).to_contain_text("Could not read")
+                    await playwright.expect(log.last).to_contain_text("Model import failed. Could not read")
                     await playwright.expect(page.locator(".file")).to_contain_text("Synthetic import model")
                     await upload(source.replace(b"Synthetic substrate", b"Second substrate"))
                     await playwright.expect(row(page, "S_IN")).to_contain_text("Second substrate")
@@ -319,6 +332,105 @@ def test_identity_progress_uses_qualifier_family_and_scope(bridge_url):
                 await playwright.expect(card.get_by_role("link", name="Check in database")).to_have_attribute(
                     "href", "https://identifiers.org/CHEBI:17234",
                 )
+            finally:
+                await browser.close()
+
+    asyncio.run(check())
+
+
+def test_session_log_retains_history_copies_text_and_follows_only_at_bottom(bridge_url):
+    fixture = Path(__file__).resolve().parents[1] / "fixtures" / "synthetic_phase4a_model.xml"
+    source = fixture.read_bytes()
+    sentinel = "PRIVATE_MODEL_CONTENT_SENTINEL"
+    invalid = source.replace(b'species="S_IN"', f'species="{sentinel}"'.encode())
+
+    async def check():
+        async with playwright.async_playwright() as api:
+            browser = await launch_browser(api)
+            try:
+                context = await browser.new_context(permissions=["clipboard-read", "clipboard-write"])
+                page = await context.new_page()
+                await page.goto(bridge_url)
+                panel = page.locator("header.top + main > section.session-log:first-child")
+                entries = panel.locator(".session-log-entry")
+                body = panel.locator(".session-log-body")
+                hide = panel.get_by_role("button", name="Hide log")
+                show = panel.get_by_role("button", name="Show log")
+                await playwright.expect(hide).to_have_attribute("aria-expanded", "true")
+                await playwright.expect(body).to_be_visible()
+                await playwright.expect(entries).to_have_count(2)
+                assert await panel.evaluate(
+                    "node => Boolean(node.compareDocumentPosition(document.querySelector('.overview')) & Node.DOCUMENT_POSITION_FOLLOWING)"
+                )
+                await playwright.expect(entries.first).to_contain_text("Application initialized.")
+                await playwright.expect(entries.last).to_contain_text("Saved-output review session loaded.")
+
+                async def upload(contents, target=page):
+                    await target.get_by_label("Open model").set_input_files({
+                        "name": "model.xml", "mimeType": "application/xml", "buffer": contents,
+                    })
+
+                await upload(invalid)
+                await playwright.expect(entries.last).to_contain_text("Model import failed. Invalid or unsupported SBML")
+                await playwright.expect(entries.last).to_have_attribute("data-severity", "ERROR")
+                await playwright.expect(panel).not_to_contain_text(sentinel)
+                await hide.click()
+                await playwright.expect(show).to_have_attribute("aria-expanded", "false")
+                await playwright.expect(body).not_to_be_visible()
+                await upload(source)
+                await playwright.expect(panel.locator(".session-log-summary")).to_have_text(
+                    "SUCCESS · Local SBML model imported.",
+                )
+                await playwright.expect(body).not_to_be_visible()
+
+                await panel.get_by_role("button", name="Copy log").click()
+                await playwright.expect(panel.get_by_role("status").filter(has_text="Log copied.")).to_be_visible()
+                copied = await page.evaluate("navigator.clipboard.readText()")
+                lines = copied.splitlines()
+                assert len(lines) == 5
+                assert all(re.match(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \[(INFO|SUCCESS|ERROR)\] ", line) for line in lines)
+                assert [line.split("] ", 1)[1] for line in lines[:2]] == [
+                    "Application initialized.", "Saved-output review session loaded.",
+                ]
+                assert "Model import failed." in lines[2]
+                assert lines[3].endswith("[INFO] Previous model session replaced.")
+                assert lines[4].endswith("[SUCCESS] Local SBML model imported.")
+                assert sentinel not in copied
+
+                await show.click()
+                await playwright.expect(body).to_be_visible()
+                await playwright.expect(entries).to_have_count(5)
+                # A shorter viewport makes the scroll behavior test independent of font sizing.
+                await body.evaluate("""node => {
+                    node.style.maxHeight = '40px';
+                    node.scrollTop = node.scrollHeight;
+                    node.dispatchEvent(new Event('scroll'));
+                    node.scrollTop = 0;
+                    node.dispatchEvent(new Event('scroll'));
+                }""")
+                await upload(invalid)
+                await playwright.expect(entries).to_have_count(6)
+                assert await body.evaluate("node => node.scrollTop") == 0
+                await body.evaluate("""node => {
+                    node.scrollTop = node.scrollHeight;
+                    node.dispatchEvent(new Event('scroll'));
+                }""")
+                await upload(invalid)
+                await playwright.expect(entries).to_have_count(7)
+                await page.wait_for_function("""() => {
+                    const node = document.querySelector('.session-log-body');
+                    return node.scrollHeight - node.clientHeight - node.scrollTop <= 2;
+                }""", timeout=5000)
+                await playwright.expect(page.locator(".progress").first).to_contain_text("1 of 3 identified")
+
+                other_page = await context.new_page()
+                await other_page.goto(bridge_url)
+                await playwright.expect(other_page.locator(".session-log-entry").last).to_contain_text("Current imported model session loaded.")
+                await upload(source, other_page)
+                await playwright.expect(other_page.locator(".session-log-entry").last).to_contain_text("Local SBML model imported.")
+                await upload(source)
+                await playwright.expect(entries.last).to_have_attribute("data-severity", "WARNING")
+                await playwright.expect(entries.last).to_contain_text("The model session is no longer active")
             finally:
                 await browser.close()
 

@@ -349,11 +349,28 @@ ul.rejected li { display: flex; gap: 10px; align-items: baseline; }
 .rename .hint { flex-basis: 100%; margin: 0; color: var(--muted); }
 .rename .error { flex-basis: 100%; margin: 0; }
 
-/* Messages */
-.message {
-  display: flex; gap: 12px; align-items: center; justify-content: space-between;
-  background: var(--surface); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; margin-top: 16px;
+/* Session log */
+.session-log {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 12px; margin-bottom: 12px; font-size: 13px;
 }
+.session-log-header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.session-log-header h2 { font-size: 15px; margin: 0 auto 0 0; }
+.session-log-header button span { margin-right: 5px; }
+.session-log-feedback, .session-log-entry time, .session-log-summary { color: var(--muted); }
+.session-log-feedback:empty { display: none; }
+.session-log-summary { margin: 6px 0 0; }
+.session-log-body { max-height: 10rem; overflow-y: auto; margin-top: 6px; }
+.session-log-body ol { list-style: none; padding: 0; margin: 0; }
+.session-log-entry {
+  display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 4px 0;
+  border-top: 1px solid var(--border); overflow-wrap: anywhere;
+}
+.session-log-entry time { font: 12px/1.7 ui-monospace, monospace; }
+.session-log-entry b { min-width: 4.5rem; color: var(--muted); }
+.session-log-entry[data-severity="SUCCESS"] b { color: var(--done); }
+.session-log-entry[data-severity="WARNING"] b { color: var(--likely); }
+.session-log-entry[data-severity="ERROR"] b { color: var(--error); }
 /* Open from BioModels: the search, on the start page or in a dialog. */
 .bm-search { margin: 6px 0 12px; }
 .bm-query { width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; }

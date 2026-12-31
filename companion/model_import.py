@@ -99,8 +99,10 @@ def reject_errors(sbml, document):
     for index in range(document.getNumErrors()):
         error = document.getError(index)
         if error.getSeverity() >= sbml.LIBSBML_SEV_ERROR:
-            message = " ".join(error.getMessage().split())
-            raise ModelImportError(f"Invalid or unsupported SBML (line {error.getLine()}): {message[:320]}")
+            # libSBML's full diagnostic can include fragments of the input.
+            raise ModelImportError(
+                f"Invalid or unsupported SBML (line {error.getLine()}, libSBML error {error.getErrorId()})."
+            )
 
 
 def participant(reference, assigned):

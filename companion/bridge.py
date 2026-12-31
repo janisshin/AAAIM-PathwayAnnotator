@@ -74,6 +74,10 @@ def load_saved_document() -> dict[str, Any]:
 class SessionConflict(ValueError):
     """Request targets a superseded bridge, session or import base."""
 
+    def __init__(self, *, invalidated: bool) -> None:
+        super().__init__("The model session changed. Reload this page and retry.")
+        self.invalidated = invalidated
+
 
 class ReviewSession:
     def __init__(self) -> None:
@@ -106,8 +110,10 @@ class ReviewSession:
         return payload
 
     def _require_session(self, session_id: str, snapshot: str | None = None) -> None:
-        if session_id != self.session_id or (snapshot is not None and snapshot != str(self.snapshot)):
-            raise SessionConflict("The model session changed. Reload this page and retry.")
+        if session_id != self.session_id:
+            raise SessionConflict(invalidated=True)
+        if snapshot is not None and snapshot != str(self.snapshot):
+            raise SessionConflict(invalidated=False)
 
     def open_model(self, source: bytes, *, session_id: str, snapshot: str) -> dict[str, Any]:
         with self._review_lock:
@@ -208,9 +214,13 @@ class BridgeHandler(BaseHTTPRequestHandler):
                     raise ContractError("review decision must be an object")
                 payload = SESSION.apply_review(decision, session_id=session_id)
         except SessionConflict as exc:
-            self._send_json(409, {"error": str(exc)})
+            code = "session_invalidated" if exc.invalidated else "snapshot_conflict"
+            self._send_json(409, {"error": str(exc), "code": code})
             return
-        except (ContractError, ModelImportError, ValueError) as exc:
+        except ModelImportError as exc:
+            self._send_json(400, {"error": str(exc), "import_reason": str(exc)})
+            return
+        except ValueError as exc:
             self._send_json(400, {"error": str(exc)})
             return
         self._send_json(200, payload)
