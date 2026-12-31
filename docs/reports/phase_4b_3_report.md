@@ -97,3 +97,13 @@ The **Session log** starts collapsed and displays the latest event. Events conti
 For manual review, use the existing local build. Open `S_OUT` Details in the synthetic imported model and check that it shows **AAAIM recommendations** without an empty existing-annotations section. Open `S_IN` Details to see the existing ChEBI annotation. Verify that **Show log** displays the history, **Hide log** restores the latest-event summary, and **Copy log** works in either state.
 
 Phase 4B.3 remains open for independent source review and maintainer approval.
+
+## Final annotation results presentation
+
+This refinement starts from the [independently source-reviewed checkpoint](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/077a02487f396370a7acd97b664cc63045eb4790). Species and reaction Details now show one **AAAIM annotation results** heading in imported and saved-output sessions. Engine-endorsed cards appear under **Recommended annotation** or **Recommended annotations**. Other preview cards appear under **Ranked alternatives**. The display omits empty subsections and explains abstention, no candidates, existing-only annotations and Not run explicitly. Other outcome explanations remain available.
+
+Both candidate subsections share the existing preview calculation. This preserves candidate order, the five-candidate budget and the existing exception for more than five endorsed groups. The candidate cards retain their links, evidence, qualifiers, scores and review controls. Accepting an alternative leaves it in Ranked alternatives. Rejected candidates remain restorable to their original engine group. The Existing model annotations visibility rule, collapsed Session Log, Annotation source column and overview behavior carry forward.
+
+**Verification.** The regression suite passed **91 tests** across two runs, including eight browser tests and three pinned offline interoperability tests. Browser coverage checks both Details paths, the species and reaction results, abstention, candidate-free outcomes, Accept/Reject/Restore, component grouping and the shared preview limit. `trunk build --release --offline` passed. No live inference, external provider calls or screenshots were used.
+
+For manual review, use the existing local build. In the saved-output session, open `GLC` Details to see both candidate groups. In Reactions, open `R_UNK` Details to see the abstention explanation and ranked alternatives. Phase 4B.3 remains open for independent source review and final maintainer approval.

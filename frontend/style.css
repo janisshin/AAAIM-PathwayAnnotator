@@ -294,6 +294,7 @@ kbd {
 /* Details */
 .details { border-top: 1px solid var(--border); padding: 8px 12px 12px 32px; }
 .details h4 { margin: 8px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.details h5 { margin: 8px 0 4px; font-size: 13px; }
 .terms { margin: 0; padding-left: 16px; font-size: 13px; }
 /* Editing the annotation (Details). */
 .annotation select, .annotation input {

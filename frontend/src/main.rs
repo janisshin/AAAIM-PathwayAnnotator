@@ -851,47 +851,50 @@ fn AnnotationEditor(item: Value) -> impl IntoView {
 }
 
 fn aaaim_details(doc: &Value, item: &Value, ctx: Ctx) -> AnyView {
-    let imported = imported_model(doc);
-    if imported && item.get("engine_result").is_none() {
-        return view! {
-            <h4>"AAAIM recommendations"</h4>
-            <p class="muted">"Annotation has not been run."</p>
-        }.into_any();
-    }
-    let message = aaaim_details_message(doc, item, imported);
+    let message = aaaim_details_message(doc, item, imported_model(doc));
     view! {
-        <h4>"AAAIM recommendations"</h4>
-        {match message {
-            Some(text) => view! { <p class="muted">{text}</p> }.into_any(),
-            None => ().into_any(),
-        }}
-        {if message.is_none() || available_aaaim_proposals(doc, item) {
-            view! {
-                <h4>"Suggestions"</h4>
-                {suggestions_panel(doc, item, ctx)}
-            }.into_any()
-        } else {
-            ().into_any()
-        }}
+        <h4>"AAAIM annotation results"</h4>
+        {message.map(|text| view! { <p class="muted">{text}</p> })}
+        {result_candidates(doc, item, ctx)}
         {rejected_panel(doc, item, ctx)}
     }
     .into_any()
 }
 
-fn suggestions_panel(doc: &Value, item: &Value, ctx: Ctx) -> AnyView {
+fn result_candidates(doc: &Value, item: &Value, ctx: Ctx) -> AnyView {
     let shown = display_candidates(doc, item);
+    if shown.is_empty() {
+        return ().into_any();
+    }
     let total = engine_proposals(item)
         .iter()
         .filter(|group| latest_proposal_state(doc, item, &text(group, "proposal_id")).as_deref() != Some("rejected"))
         .count();
-    if shown.is_empty() {
-        return view! { <p class="muted">"AAAIM has nothing to suggest for this one."</p> }.into_any();
-    }
     let hidden = total.saturating_sub(shown.len());
+    let (recommended, alternatives): (Vec<_>, Vec<_>) = shown.into_iter().enumerate()
+        .partition(|(_, candidate)| candidate.endorsed);
+    let heading = if recommended.len() == 1 { "Recommended annotation" } else { "Recommended annotations" };
+    let abstained = item["engine_result"]["status"].as_str() == Some("abstention");
     view! {
-        {shown.into_iter().enumerate().map(|(index, displayed)| {
-            candidate_card(doc, item, displayed, index, ctx)
-        }).collect_view()}
+        {(!recommended.is_empty()).then(|| view! {
+            <section aria-label=heading>
+                <h5>{heading}</h5>
+                {recommended.into_iter().map(|(index, displayed)| {
+                    candidate_card(doc, item, displayed, index, ctx)
+                }).collect_view()}
+            </section>
+        })}
+        {(!alternatives.is_empty()).then(|| view! {
+            <section aria-label="Ranked alternatives">
+                <h5>"Ranked alternatives"</h5>
+                {abstained.then(|| view! {
+                    <p class="muted">"These candidates were retrieved but not endorsed by AAAIM."</p>
+                })}
+                {alternatives.into_iter().map(|(index, displayed)| {
+                    candidate_card(doc, item, displayed, index, ctx)
+                }).collect_view()}
+            </section>
+        })}
         {(hidden > 0).then(|| view! {
             <p class="muted">{format!("More saved candidates beyond this preview: {hidden}.")}</p>
         })}
@@ -948,7 +951,7 @@ fn rejected_panel(doc: &Value, item: &Value, ctx: Ctx) -> AnyView {
         return ().into_any();
     }
     view! {
-        <h4>"Rejected"</h4>
+        <h5>"Rejected"</h5>
         <ul class="rejected">
             {rejected.into_iter().map(|group| {
                 let item_restore = item.clone();
@@ -1127,7 +1130,7 @@ fn aaaim_details_message(document: &Value, element: &Value, imported: bool) -> O
     let existing = identification_annotation(element).is_some();
     match status.as_str() {
         "abstention" => {
-            return Some("AAAIM abstained. Ranked alternatives, if supplied, are not engine-endorsed recommendations.");
+            return Some("AAAIM abstained from recommending an annotation.");
         }
         "structural_exclusion" => {
             return Some("This element was structurally excluded. This is not a successful annotation.");

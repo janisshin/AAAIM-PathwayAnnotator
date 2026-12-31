@@ -145,6 +145,10 @@ def test_candidate_notice_accommodates_more_than_five_endorsed_components(bridge
                         annotation["component_id"] = group["component_id"]
                     engine["recommendations"].append(group)
                 engine["alternatives"] = [dict(engine["recommendations"][0], proposal_id="CPLX:test:alt")]
+                glucose = next(element for element in document["elements"] if element["identity"]["sid"] == "GLC")
+                alternatives = glucose["engine_result"]["alternatives"]
+                for index in range(2, 7):
+                    alternatives.append(dict(alternatives[0], proposal_id=f"GLC:test:{index}", label=f"Alternative {index}"))
 
                 async def serve_extended_fixture(route):
                     await route.fulfill(json=document)
@@ -154,9 +158,21 @@ def test_candidate_notice_accommodates_more_than_five_endorsed_components(bridge
                 complex_row = row(page, "CPLX")
                 await complex_row.get_by_role("button", name="Details").click()
                 await playwright.expect(complex_row.locator(".cand")).to_have_count(6)
+                await playwright.expect(complex_row.get_by_role("heading", name="Recommended annotations", exact=True)).to_be_visible()
+                await playwright.expect(complex_row.get_by_role("heading", name="Ranked alternatives", exact=True)).to_have_count(0)
                 await playwright.expect(complex_row).to_contain_text(
                     "More saved candidates beyond this preview: 1.",
                 )
+                await row(page, "GLC").get_by_role("button", name="Details").click()
+                glucose_details = row(page, "GLC").locator(".details")
+                recommended = glucose_details.get_by_role("region", name="Recommended annotation", exact=True)
+                ranked = glucose_details.get_by_role("region", name="Ranked alternatives", exact=True)
+                await playwright.expect(recommended.locator(".cand")).to_have_count(1)
+                await playwright.expect(ranked.locator(".cand")).to_have_count(4)
+                assert await ranked.locator(".rank").all_text_contents() == ["2", "3", "4", "5"]
+                await playwright.expect(ranked.locator(".cand").nth(1)).to_contain_text("Alternative 2")
+                await playwright.expect(ranked.locator(".cand").last).to_contain_text("Alternative 4")
+                await playwright.expect(glucose_details).to_contain_text("More saved candidates beyond this preview: 2.")
             finally:
                 await browser.close()
 
@@ -527,7 +543,9 @@ def test_live_species_toolbar_cancellation_retry_and_review(bridge_url, species_
                 await row(page, "S_OUT").get_by_role("button", name="Details").click()
                 details = row(page, "S_OUT").locator(".details")
                 await playwright.expect(details.get_by_role("heading", name="Existing model annotations")).to_have_count(0)
-                await playwright.expect(details.get_by_role("heading", name="AAAIM recommendations")).to_be_visible()
+                await playwright.expect(details.get_by_role("heading", name="AAAIM annotation results", exact=True)).to_be_visible()
+                await playwright.expect(details.get_by_role("heading", name="Recommended annotation", exact=True)).to_be_visible()
+                await playwright.expect(details.get_by_role("heading", name="Ranked alternatives", exact=True)).to_have_count(0)
                 await playwright.expect(details).to_contain_text("Synthetic gene component")
                 await details.get_by_role("button", name="Accept", exact=True).click()
                 await playwright.expect(details).to_contain_text("Accepted as a review decision")
@@ -597,7 +615,7 @@ def test_annotation_source_column_and_details_provenance(bridge_url):
                 await playwright.expect(gene_details).not_to_contain_text("were already recorded")
                 await playwright.expect(gene_details.locator(".terms.edit")).to_have_count(0)
                 await playwright.expect(gene_details.get_by_role("button", name="Add", exact=True)).to_be_visible()
-                await playwright.expect(gene_details.get_by_role("heading", name="AAAIM recommendations")).to_be_visible()
+                await playwright.expect(gene_details.get_by_role("heading", name="AAAIM annotation results", exact=True)).to_be_visible()
                 page.once("dialog", lambda dialog: dialog.accept())
                 await page.get_by_label("Open model").set_input_files({
                     "name": "model.xml", "mimeType": "application/xml", "buffer": source,
@@ -610,7 +628,9 @@ def test_annotation_source_column_and_details_provenance(bridge_url):
                 await playwright.expect(details.get_by_role("heading", name="Existing model annotations")).to_have_count(0)
                 await playwright.expect(details).not_to_contain_text("originated from the imported SBML")
                 await playwright.expect(details.locator(".terms")).to_have_count(0)
-                await playwright.expect(details.get_by_role("heading", name="AAAIM recommendations")).to_be_visible()
+                await playwright.expect(details.get_by_role("heading", name="AAAIM annotation results", exact=True)).to_be_visible()
+                await playwright.expect(details.locator(".cand")).to_have_count(0)
+                await playwright.expect(details.get_by_role("heading", level=5)).to_have_count(0)
                 await playwright.expect(details).to_contain_text("Annotation has not been run.")
                 await row(page, "S_IN").get_by_role("button", name="Details").click()
                 details = row(page, "S_IN").locator(".details")
@@ -618,6 +638,75 @@ def test_annotation_source_column_and_details_provenance(bridge_url):
                 await playwright.expect(details).to_contain_text("originated from the imported SBML")
                 await playwright.expect(details).to_contain_text("CHEBI:17234")
                 await playwright.expect(details).to_contain_text("Annotation has not been run.")
+            finally:
+                await browser.close()
+
+    asyncio.run(check())
+
+
+def test_annotation_results_groups_follow_engine_provenance(bridge_url):
+    async def check():
+        async with playwright.async_playwright() as api:
+            browser = await launch_browser(api)
+            try:
+                page = await browser.new_page()
+                await page.goto(bridge_url)
+
+                async def details_for(sid):
+                    element = row(page, sid)
+                    await element.get_by_role("button", name="Details", exact=True).click()
+                    details = element.locator(".details")
+                    await playwright.expect(details.get_by_role("heading", level=4, name="AAAIM annotation results", exact=True)).to_have_count(1)
+                    await playwright.expect(details.get_by_role("heading", name=re.compile(r"^(Suggestions|AAAIM recommendations)$"))).to_have_count(0)
+                    return details
+
+                glucose = await details_for("GLC")
+                recommended = glucose.get_by_role("region", name="Recommended annotation", exact=True)
+                ranked = glucose.get_by_role("region", name="Ranked alternatives", exact=True)
+                await playwright.expect(recommended.locator(".cand")).to_have_count(1)
+                await playwright.expect(recommended).to_contain_text("CHEBI:17234")
+                await playwright.expect(ranked.locator(".cand")).to_have_count(1)
+                await playwright.expect(ranked).to_contain_text("CHEBI:17925")
+                await ranked.get_by_role("button", name="Accept", exact=True).click()
+                await playwright.expect(ranked).to_contain_text("Accepted as a review decision")
+                await playwright.expect(ranked.locator(".badge.high")).to_have_count(0)
+                await playwright.expect(recommended.locator(".cand")).to_have_count(1)
+
+                await recommended.get_by_role("button", name="Reject", exact=True).click()
+                await playwright.expect(recommended).to_have_count(0)
+                await playwright.expect(ranked.locator(".cand")).to_have_count(1)
+                await playwright.expect(glucose.locator(".rejected")).to_contain_text("CHEBI:17234")
+                await glucose.get_by_role("button", name="Restore", exact=True).click()
+                await playwright.expect(recommended.locator(".badge.high")).to_have_text("AAAIM recommendation")
+                await playwright.expect(ranked).to_contain_text("Accepted as a review decision")
+
+                for sid, message in (
+                    ("UNK", "No new candidates found."),
+                    ("LAC", "No new candidates found. Existing model annotation retained."),
+                ):
+                    details = await details_for(sid)
+                    await playwright.expect(details).to_contain_text(message)
+                    await playwright.expect(details.get_by_role("heading", level=5)).to_have_count(0)
+                    await playwright.expect(details.locator(".cand")).to_have_count(0)
+
+                await page.get_by_role("tab", name="Reactions").click()
+                selected = await details_for("R_HEX")
+                await playwright.expect(selected.get_by_role("region", name="Recommended annotation", exact=True)).to_contain_text("KEGG:R00299")
+                await playwright.expect(selected.get_by_role("region", name="Ranked alternatives", exact=True)).to_contain_text("KEGG:R01600")
+                abstained = await details_for("R_UNK")
+                abstained_alternatives = abstained.get_by_role("region", name="Ranked alternatives", exact=True)
+                await playwright.expect(abstained).to_contain_text("AAAIM abstained from recommending an annotation.")
+                await playwright.expect(abstained.get_by_role("heading", name=re.compile(r"^Recommended annotations?$"))).to_have_count(0)
+                await playwright.expect(abstained_alternatives).to_contain_text("These candidates were retrieved but not endorsed by AAAIM.")
+                await playwright.expect(abstained_alternatives.locator(".cand")).to_have_count(2)
+                await playwright.expect(abstained_alternatives.locator(".badge.high")).to_have_count(0)
+                for sid, message in (
+                    ("R_FAIL", "Annotation failed technically."),
+                    ("R_EX", "This element was structurally excluded."),
+                ):
+                    details = await details_for(sid)
+                    await playwright.expect(details).to_contain_text(message)
+                    await playwright.expect(details.get_by_role("heading", level=5)).to_have_count(0)
             finally:
                 await browser.close()
 
