@@ -2,7 +2,7 @@
 
 **Version 1.6 · 2026-12-30**
 
-The Project Maintainer approved the scope revision in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) and the GUI integration architecture in [D014](DECISIONS.md#d014-gui-integration-architecture). Phase 1 was independently accepted and Gate 1 approved. Phase 2A was independently accepted and Gate 2 approved. The Project Maintainer granted manual Gate 3 approval. Formal closure is pending correction and technical re-verification of review-state synchronization. Phase 4 requires separate approval of its implementation plan. [Project status](PROJECT_STATUS.md) · [Architecture report](reports/phase_1_report.md) · [Interchange contract](interchange_contract.md) · [Phase 3 revision report](reports/phase_3_revision_report.md#10-independent-technical-review)
+The Project Maintainer approved the scope revision in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration) and the GUI integration architecture in [D014](DECISIONS.md#d014-gui-integration-architecture). Phase 1 was independently accepted and Gate 1 approved. Phase 2A was independently accepted and Gate 2 approved. The Project Maintainer granted manual Gate 3 approval. Formal closure awaits independent verification of the published correction for review-state synchronization. Phase 4 requires separate approval of its implementation plan. [Project status](PROJECT_STATUS.md) · [Architecture report](reports/phase_1_report.md) · [Interchange contract](interchange_contract.md) · [Phase 3 verification](reports/phase_3_revision_report.md#11-corrective-checkpoint)
 
 ## 1. Purpose and scope
 
@@ -63,7 +63,7 @@ Use saved AAAIM outputs or cleared fixtures to build the smallest useful Pathway
 
 **Deliverable** — A working review prototype that operates on saved outputs independently of live inference.
 
-**Gate 3** — Manual approval granted. Formal closure awaits correction and re-verification of stale GUI review state after overlapping review actions. [Phase 3 report](reports/phase_3_report.md) · [Technical review](reports/phase_3_revision_report.md#10-independent-technical-review)
+**Gate 3** — Manual approval granted. Formal closure awaits independent verification of the correction for overlapping review actions. [Phase 3 report](reports/phase_3_report.md) · [Technical review](reports/phase_3_revision_report.md#10-independent-technical-review) · [Corrective checkpoint](reports/phase_3_revision_report.md#11-corrective-checkpoint)
 
 ### Phase 4 — Live AAAIM integration
 

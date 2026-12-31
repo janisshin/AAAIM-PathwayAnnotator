@@ -4,7 +4,7 @@ The extension under development uses **AAAIM as its sole computational annotatio
 
 ## Current phase
 
-**The Project Maintainer granted manual Gate 3 approval for the revised Phase 3 prototype.** Formal closure is pending. Independent technical review reproduced stale GUI state after overlapping review requests. Phase 4 implementation awaits closure and separate approval of the implementation plan. [Phase 3 prompt](prompts/phase_3.md) · [Interchange contract](interchange_contract.md) · [Phase 3 report](reports/phase_3_report.md) · [Technical review](reports/phase_3_revision_report.md#10-independent-technical-review) · [Gate 3](ROADMAP.md#phase-3--gui-review-prototype)
+**The Project Maintainer granted manual Gate 3 approval for the revised Phase 3 prototype.** The correction for stale GUI state passed the Execution Agent’s browser regression and awaits independent verification. Formal closure remains pending. Phase 4 implementation awaits closure and separate approval of the implementation plan. [Phase 3 prompt](prompts/phase_3.md) · [Interchange contract](interchange_contract.md) · [Technical review](reports/phase_3_revision_report.md#10-independent-technical-review) · [Corrective checkpoint](reports/phase_3_revision_report.md#11-corrective-checkpoint) · [Gate 3](ROADMAP.md#phase-3--gui-review-prototype)
 
 The prototype reviews synthetic saved AAAIM interchange results. Live AAAIM integration and SBML export fidelity remain unverified. Deferred completed-application features are recorded on the roadmap and were not implemented in this revision cycle.
 

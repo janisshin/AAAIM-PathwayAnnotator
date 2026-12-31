@@ -124,11 +124,11 @@ Compatibility: readers that ignore unknown optional fields continue to accept `1
 
 ## 9. Status
 
-The Project Maintainer completed manual review, approved the revised design, and granted manual Gate 3 approval. **Formal Gate 3 closure is pending the technical blocker below.** This revision is a published checkpoint for independent review. Phase 4 awaits closure and separate plan approval.
+The Project Maintainer completed manual review, approved the revised design, and granted manual Gate 3 approval. **Formal Gate 3 closure awaits independent verification of the corrective checkpoint.** Phase 4 awaits closure and separate plan approval.
 
 ## 10. Independent technical review
 
-Reviewed the revised working tree based on `de315451939df6c46291470701e40c0c2397fb18`. Reran `py -3.12 -m pytest tests/test_review_view.py tests/test_interchange_contract.py tests/test_bridge.py -q` using the installed Python 3.12 executable. Result **49 passed, 0 failed**. Pytest could not write its optional cache. `trunk build --release --offline` passed with the existing wasm-bindgen and wasm-opt binaries on PATH. Tested the rebuilt frontend in headless Edge against a fresh loopback bridge using the synthetic fixtures.
+Reviewed the revised working tree based on `de315451939df6c46291470701e40c0c2397fb18`. Reran `py -3.12 -m pytest tests/test_review_view.py tests/test_interchange_contract.py tests/test_bridge.py -q` using the installed Python 3.12 executable. Result **49 passed, 0 failed**. Pytest could not write its optional cache. `trunk build --release --offline` passed with the existing wasm-bindgen and wasm-opt binaries on PATH. Tested the rebuilt frontend in headless Edge against a fresh loopback bridge using the synthetic fixtures. The findings below describe the original published revision. [Original checkpoint](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/e8c52231b462158eb39910f54691a1e4e756b087).
 
 | Severity | Finding | Gate disposition |
 | --- | --- | --- |
@@ -137,3 +137,16 @@ Reviewed the revised working tree based on `de315451939df6c46291470701e40c0c2397
 | Deferred | Applying annotations, updating counts from the working model, distinguishing applied from saved state, guarded export, and undo/redo require model mutation and saving. Live AAAIM integration remains a later phase. | Covered in the [roadmap](../ROADMAP.md#save-annotated-model). |
 
 Sequential browser checks passed for mutually exclusive overview counts and filters, Accept/Reject/Restore, and manual Add/Remove as review records. Acceptance left Identified at 2 of 7. The selected reaction’s evidence label linked to the exact KEGG identifier, and the complex displayed both component groups. Contract 1.2 and all engine results and existing model annotations remained unchanged across the actions. The contract tests cover complete assertion validation and stale decisions. The display tests verify that limiting visible candidates leaves the complete source candidate list intact.
+
+## 11. Corrective checkpoint
+
+The browser previously replaced its entire document on every successful review response, in arrival order. Review requests are concurrent, so an earlier server snapshot can arrive after a later one. The UI now uses the length of the append-only review ledger to order full snapshots within the current session. It adopts only a snapshot newer than the one displayed. The bridge serializes each review append and captures its response under the same lock, so concurrent handlers cannot overwrite another append. The interchange contract remains 1.2. [Frontend](../../frontend/src/main.rs) · [Bridge](../../companion/bridge.py)
+
+The Suggestions notice now reports how many further candidates are outside the preview. The browser test supplies six recommended component groups and an alternative, verifies that all six groups remain visible, and checks that the notice reports one additional candidate.
+
+The deterministic race regression holds the first response until the browser displays the second. The test failed on the original checkpoint with **2 Suggested** after the stale response, even though the bridge held both rejections. On the corrective checkpoint the overview stays at **1 Suggested**, both rejected elements move to the expected filter and row state, Details shows the rejection, and Restore updates those views together. Sequential browser smoke also passed for Accept, Reject, Restore, manual Add and Remove, matched evidence labels and links, and complex components. Identified counts, original engine results and existing annotations stayed unchanged. [Browser tests](../../tests/test_review_browser.py)
+
+- **51 passed, 0 failed**, including two browser tests. Run `py -3.12 -m pytest -p no:cacheprovider tests/test_review_view.py tests/test_interchange_contract.py tests/test_bridge.py tests/test_review_browser.py -q` after building the frontend. Browser tests use Playwright Chromium. Set `AAAIM_TEST_BROWSER` to use an existing Chromium-based executable, as this verification did with Edge.
+- **Release build passed** with `trunk build --release --offline` and the cached wasm-bindgen and wasm-opt binaries.
+
+The prototype keeps its ledger in memory. Reload the GUI after restarting the bridge. Separate open tabs receive updates through their requests. Live inference, working-model annotation application, guarded saving and undo/redo remain deferred. Gate 3 stays open for independent verification of the published correction.

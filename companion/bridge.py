@@ -11,6 +11,7 @@ import json
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Lock
 from typing import Any
 from urllib.parse import urlparse
 
@@ -69,6 +70,7 @@ def load_saved_document() -> dict[str, Any]:
 
 class ReviewSession:
     def __init__(self) -> None:
+        self._review_lock = Lock()
         self.document = load_saved_document()
         self.original_engine = {
             (
@@ -98,12 +100,15 @@ class ReviewSession:
         return payload
 
     def apply_review(self, decision: dict[str, Any]) -> dict[str, Any]:
-        self.document = record_review_decision(self.document, decision)
-        self._assert_originals_unchanged()
-        return self.contract_payload()
+        # Publish each validated ledger append and capture its response together.
+        with self._review_lock:
+            updated = record_review_decision(self.document, decision)
+            self._assert_originals_unchanged(updated)
+            self.document = updated
+            return self.contract_payload()
 
-    def _assert_originals_unchanged(self) -> None:
-        for element in self.document["elements"]:
+    def _assert_originals_unchanged(self, document: dict[str, Any]) -> None:
+        for element in document["elements"]:
             key = (element["identity"]["element_kind"], element["identity"]["sid"])
             if element.get("engine_result") != self.original_engine[key]:
                 raise ContractError("review decisions must not mutate engine recommendations")

@@ -752,9 +752,10 @@ fn AnnotationEditor(item: Value) -> impl IntoView {
 
 fn suggestions_panel(doc: &Value, item: &Value, ctx: Ctx) -> AnyView {
     let shown = display_candidates(doc, item);
-    let engine = item.get("engine_result").cloned().unwrap_or(json!({}));
-    let total = engine.get("recommendations").and_then(Value::as_array).map(|v| v.len()).unwrap_or(0)
-        + engine.get("alternatives").and_then(Value::as_array).map(|v| v.len()).unwrap_or(0);
+    let total = engine_proposals(item)
+        .iter()
+        .filter(|group| latest_proposal_state(doc, item, &text(group, "proposal_id")).as_deref() != Some("rejected"))
+        .count();
     if shown.is_empty() {
         return view! { <p class="muted">"AAAIM has nothing to suggest for this one."</p> }.into_any();
     }
@@ -764,7 +765,7 @@ fn suggestions_panel(doc: &Value, item: &Value, ctx: Ctx) -> AnyView {
             candidate_card(doc, item, displayed, index, ctx)
         }).collect_view()}
         {(hidden > 0).then(|| view! {
-            <p class="muted">{format!("Showing a maximum of five candidates. {hidden} further saved candidates remain in the interchange data.")}</p>
+            <p class="muted">{format!("More saved candidates beyond this preview: {hidden}.")}</p>
         })}
     }
     .into_any()
@@ -1107,6 +1108,12 @@ fn post_review(decision: Value, ctx: Ctx) {
     spawn_local(async move {
         match fetch_json("POST", "/api/review", Some(decision.to_string())).await {
             Ok(value) => {
+                // A session's review ledger is append-only. Its length orders
+                // authoritative snapshots regardless of response arrival order.
+                let current = ctx.document.with_untracked(|doc| doc.as_ref().and_then(review_count));
+                if review_count(&value) <= current {
+                    return;
+                }
                 ctx.document.set(Some(value));
                 ctx.error.set(None);
                 ctx.message.set(Some(
@@ -1116,6 +1123,10 @@ fn post_review(decision: Value, ctx: Ctx) {
             Err(err) => ctx.error.set(Some(err)),
         }
     });
+}
+
+fn review_count(document: &Value) -> Option<usize> {
+    document.get("review_decisions")?.as_array().map(Vec::len)
 }
 
 async fn fetch_json(method: &str, url: &str, body: Option<String>) -> Result<Value, String> {
