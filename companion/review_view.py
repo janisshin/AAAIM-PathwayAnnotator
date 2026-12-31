@@ -147,10 +147,29 @@ def display_candidates(
     return displayed
 
 
+def identification_annotation(element: Mapping[str, Any]) -> Optional[Mapping[str, Any]]:
+    """Mirror the frontend's whole-entity biological identity assertion check."""
+    for annotation in element.get("existing_annotations") or []:
+        def has_text(key: str) -> bool:
+            value = annotation.get(key)
+            return isinstance(value, str) and bool(value.strip())
+
+        if (
+            annotation.get("qualifier_kind", "biological") == "biological"
+            and annotation.get("qualifier") == "is"
+            and annotation.get("scope") == "whole_entity"
+            and not any(has_text(key) for key in ("component_id", "component_name", "component_type"))
+            and (has_text("term") or has_text("resource_uri")
+                 or (has_text("namespace") and has_text("accession")))
+        ):
+            return annotation
+    return None
+
+
 def summary_category(document: Mapping[str, Any], element: Mapping[str, Any]) -> str:
     """Derive one mutually exclusive overview category.
 
-    Existing model annotations make an element Identified. Review acceptance,
+    Existing whole-entity biological identity assertions make an element Identified. Review acceptance,
     rejection or manual editing does not, because this prototype does not apply
     annotations to the model.
 
@@ -165,7 +184,7 @@ def summary_category(document: Mapping[str, Any], element: Mapping[str, Any]) ->
     Technical failure, unavailable and unsupported stay distinct on the
     element. The overview groups them as Error.
     """
-    if element.get("existing_annotations"):
+    if identification_annotation(element) is not None:
         return "identified"
     status = (element.get("engine_result") or {}).get("status") or "unavailable"
     visible = display_candidates(document, element)

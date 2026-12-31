@@ -421,10 +421,7 @@ fn row_what(ctx: Ctx, item: &Value) -> AnyView {
     let category = summary_category(&doc, current);
     match category {
         "identified" => {
-            let annotation = current
-                .get("existing_annotations")
-                .and_then(Value::as_array)
-                .and_then(|rows| rows.first());
+            let annotation = identification_annotation(current);
             let label = annotation.map(annotation_name).unwrap_or_else(|| display_name(current));
             let url = annotation.and_then(annotation_url);
             view! {
@@ -607,7 +604,7 @@ fn chip_card(ctx: Ctx, species_sid: &str, reaction: &str) -> AnyView {
     let category = summary_category(&doc, item);
     let status = match category {
         "identified" => {
-            let annotation = item.get("existing_annotations").and_then(Value::as_array).and_then(|rows| rows.first());
+            let annotation = identification_annotation(item);
             let label = annotation.map(annotation_name).unwrap_or_else(|| display_name(item));
             view! { <p>"Identified as " <b>{label}</b></p> }.into_any()
         }
@@ -621,12 +618,16 @@ fn chip_card(ctx: Ctx, species_sid: &str, reaction: &str) -> AnyView {
     let shown = display_candidates(&doc, item);
     let suggested = category == "suggested";
     let proposal_id = shown.first().map(|row| text(&row.group, "proposal_id")).unwrap_or_default();
-    let url = shown.first().and_then(|row| proposal_url(&row.group)).or_else(|| {
-        item.get("existing_annotations")
-            .and_then(Value::as_array)
-            .and_then(|rows| rows.first())
-            .and_then(annotation_url)
-    });
+    let url = if category == "identified" {
+        identification_annotation(item).and_then(annotation_url)
+    } else {
+        shown.first().and_then(|row| proposal_url(&row.group)).or_else(|| {
+            item.get("existing_annotations")
+                .and_then(Value::as_array)
+                .and_then(|rows| rows.first())
+                .and_then(annotation_url)
+        })
+    };
     let item_accept = item.clone();
     let item_reject = item.clone();
     let proposal_reject = proposal_id.clone();
@@ -1028,8 +1029,25 @@ fn display_candidates(document: &Value, element: &Value) -> Vec<Displayed> {
     displayed
 }
 
+fn identification_annotation(element: &Value) -> Option<&Value> {
+    element.get("existing_annotations")?.as_array()?.iter().find(|annotation| {
+        let has_text = |key: &str| {
+            annotation.get(key).and_then(Value::as_str).is_some_and(|value| !value.trim().is_empty())
+        };
+        // A legacy interchange qualifier is biological unless a family is supplied.
+        let biological = annotation.get("qualifier_kind").is_none()
+            || annotation["qualifier_kind"].as_str() == Some("biological");
+        biological
+            && annotation["qualifier"].as_str() == Some("is")
+            && annotation["scope"].as_str() == Some("whole_entity")
+            && !["component_id", "component_name", "component_type"].into_iter().any(has_text)
+            && (has_text("term") || has_text("resource_uri")
+                || (has_text("namespace") && has_text("accession")))
+    })
+}
+
 fn summary_category(document: &Value, element: &Value) -> &'static str {
-    if element.get("existing_annotations").and_then(Value::as_array).is_some_and(|rows| !rows.is_empty()) {
+    if identification_annotation(element).is_some() {
         return "identified";
     }
     if imported_model(document) {
@@ -1303,12 +1321,14 @@ fn check_link(label: String, url: Option<String>) -> AnyView {
 }
 
 fn annotation_name(annotation: &Value) -> String {
-    annotation
-        .get("label")
-        .and_then(Value::as_str)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
-        .unwrap_or_else(|| text(annotation, "term"))
+    for key in ["label", "term", "resource_uri"] {
+        if let Some(value) = annotation.get(key).and_then(Value::as_str).filter(|value| !value.trim().is_empty()) {
+            return value.to_owned();
+        }
+    }
+    let namespace = text(annotation, "namespace");
+    let accession = text(annotation, "accession");
+    if namespace.is_empty() || accession.is_empty() { String::new() } else { format!("{namespace}:{accession}") }
 }
 
 fn proposal_name(group: &Value) -> String {
@@ -1434,7 +1454,8 @@ fn annotation_text(annotation: &Value) -> String {
     }
     parts.push(text(annotation, "term"));
     if let Some(qualifier) = annotation.get("qualifier").and_then(Value::as_str) {
-        parts.push(format!("qualifier {qualifier}"));
+        let family = if annotation["qualifier_kind"].as_str() == Some("model") { "bqmodel:" } else { "" };
+        parts.push(format!("qualifier {family}{qualifier}"));
     }
     let scope = annotation.get("scope").and_then(Value::as_str).unwrap_or("whole_entity");
     parts.push(format!("scope {scope}"));

@@ -255,3 +255,71 @@ def test_open_sbml_replaces_session_and_discards_late_review_response(bridge_url
                 await browser.close()
 
     asyncio.run(check())
+
+
+def test_identity_progress_uses_qualifier_family_and_scope(bridge_url):
+    fixture = Path(__file__).resolve().parents[1] / "fixtures" / "synthetic_phase4a_model.xml"
+    session = bridge.SESSION
+    initial = session.contract_payload()["session"]
+    document = session.open_model(
+        fixture.read_bytes(), session_id=initial["id"], snapshot=str(initial["snapshot"]),
+    )
+    elements = {element["identity"]["sid"]: element for element in document["elements"]}
+    citation = {
+        "term": "PUBMED:12345", "resource_uri": "https://identifiers.org/pubmed:12345",
+        "qualifier": "isDescribedBy", "qualifier_kind": "biological", "scope": "whole_entity",
+    }
+    model = {
+        "term": "MODEL:fixture", "qualifier": "is", "qualifier_kind": "model",
+        "scope": "whole_entity",
+    }
+    component = {
+        "term": "UNIPROT:P04637", "qualifier": "is", "qualifier_kind": "biological",
+        "scope": "component", "component_id": "subunit_a",
+    }
+    elements["S_IN"]["existing_annotations"].insert(0, citation)
+    elements["S_OUT"]["existing_annotations"] = [citation]
+    elements["S_MOD"]["existing_annotations"] = [model]
+    subunit_only = deepcopy(elements["S_MOD"])
+    subunit_only["identity"]["sid"] = "S_PART"
+    subunit_only["display_name"] = "Component-only evidence"
+    subunit_only["existing_annotations"] = [component]
+    document["elements"].append(subunit_only)
+
+    async def check():
+        async with playwright.async_playwright() as api:
+            browser = await launch_browser(api)
+            try:
+                page = await browser.new_page()
+
+                async def serve_synthetic_assertions(route):
+                    await route.fulfill(json=document)
+
+                await page.route("**/api/contract", serve_synthetic_assertions)
+                await page.goto(bridge_url)
+                await playwright.expect(page.locator(".progress").first).to_contain_text("1 of 4 identified")
+                await playwright.expect(row(page, "S_IN").locator(".row")).to_contain_text("Identified as CHEBI:17234")
+                await row(page, "S_IN").get_by_role("button", name="Details").click()
+                await playwright.expect(row(page, "S_IN").locator(".details")).to_contain_text("PUBMED:12345")
+                await page.get_by_role("button", name="Not run", exact=True).click()
+                for sid, annotation in (
+                    ("S_OUT", "isDescribedBy"), ("S_MOD", "bqmodel:is"), ("S_PART", "component subunit_a"),
+                ):
+                    await playwright.expect(row(page, sid).locator(".row")).to_contain_text("Not run")
+                    await row(page, sid).get_by_role("button", name="Details").click()
+                    await playwright.expect(row(page, sid).locator(".details")).to_contain_text(annotation)
+                await page.get_by_role("button", name="Identified", exact=True).click()
+                await playwright.expect(page.locator("li.item")).to_have_count(1)
+                await playwright.expect(row(page, "S_IN")).to_be_visible()
+                await page.get_by_role("tab", name="Reactions").click()
+                await page.get_by_role("button", name="All", exact=True).click()
+                reaction = row(page, "R_IMPORT")
+                await reaction.get_by_role("button", name="2.5 Synthetic substrate").click()
+                card = reaction.locator(".chip-card-body").filter(has_text="Identified as CHEBI:17234")
+                await playwright.expect(card.get_by_role("link", name="Check in database")).to_have_attribute(
+                    "href", "https://identifiers.org/CHEBI:17234",
+                )
+            finally:
+                await browser.close()
+
+    asyncio.run(check())

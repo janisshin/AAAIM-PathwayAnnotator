@@ -8,7 +8,7 @@
 
 The importer rejects malformed documents, SBML Levels 1–2, Level 3 extension packages, unsupported encodings, XML document types or entity declarations, and dynamic or unspecified stoichiometry. It accepts a maximum of 4 MiB. Kinetics, mathematical rules, model-level metadata and other annotation XML remain in the original bytes. The view projects supported element CVTerms, with an import notice for nested CVTerms or annotation XML with no projected CVTerms. The browser only renders HTTP(S) resource URIs as links. Antimony is deferred.
 
-Imported entities without existing annotations appear as **Not run** rather than in a results category. Existing annotations still count as **Identified**, and Details indicates that AAAIM has not run. The imported view exposes no annotation mutation, inference or export controls. Existing saved-output review semantics and the five-candidate preview are retained.
+Imported entities without an eligible existing identity assertion appear as **Not run**. **Identified** counts qualifying assertions already on the model, and Details indicates that AAAIM has not run. The imported view exposes no annotation mutation, inference or export controls. Existing saved-output review semantics and the five-candidate preview are retained.
 
 ## Sessions and interchange
 
@@ -38,3 +38,11 @@ Manual review starts with the [README launch instructions](../../README.md#local
 - Launch and status documentation, the archived Phase 4A authorization, this report and two screenshots.
 
 No scope deviations or publication blockers were identified. SBML support is bounded by the input restrictions above. The checkpoint provides no persistent session storage. Manual and independent approval remain pending. Live species annotation, annotation application, undo/redo, reaction inference and safe export are later checkpoints.
+
+## Identification-count correction
+
+Count an element once when it has an existing exact biological identity assertion with a nonempty identifier or resource URI, explicit whole-entity scope, and no component fields. For imported SBML this means `bqbiol:is`. In saved contract 1.2 data, the legacy untyped `is` represents the biological qualifier. An explicitly model-qualified `is`, missing qualifiers, `isVersionOf`, bibliographic `isDescribedBy`, provenance relationships and component assertions remain visible in Details and do not contribute to the count. Labels and links that say **Identified as** use a qualifying assertion even when other CVTerms appear first.
+
+This is coverage of asserted model identities. It does not validate the accession, resolve contradictory assertions or confer AAAIM identity support. The rule uses the contract’s qualifier and component fields and follows the grounded species-evidence treatment of existing exact, whole-species SBML assertions. AAAIM’s reaction-retrieval compound namespace rules remain specific to retrieval. Model CVTerms, resource URIs and component relationships remain in the projection. [Interchange contract 1.2](../interchange_contract.md#existing-annotations) · [Pinned AAAIM species-evidence contract](https://github.com/sys-bio/AAAIM/blob/fdbd0ab5d23809bb59b7e0cb4b0e77323a4eec2f/docs/reaction_species_contract.md#L4-L37)
+
+**Correction verification:** The offline release build passed and the same test command above passed **69 tests**, including four browser tests. The unchanged SBML fixture still reports **1 of 3 molecules identified**. The mixed-assertion browser test verifies that non-identity biological, model-qualified and component-only assertions stay visible in Details without contributing to the count. It also checks the Identified filter, the list label and the reaction participant link. Phase 4A awaits independent verification of this correction.

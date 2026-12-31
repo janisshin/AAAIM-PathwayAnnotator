@@ -6,6 +6,8 @@ import copy
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -108,6 +110,27 @@ def test_overview_counts_and_filters_follow_aaaim_states():
     failed = find_element(document, sid="R_FAIL", element_kind="reaction")
     assert failed["engine_result"]["status"] == "technical_failure"
     assert summary_category(document, failed) == "error"
+
+
+@pytest.mark.parametrize(("fields", "identified"), [
+    ({"qualifier": "is"}, True),
+    ({"qualifier": "is", "qualifier_kind": "biological"}, True),
+    ({"qualifier": "isDescribedBy", "term": "PUBMED:12345"}, False),
+    ({"qualifier": "isVersionOf"}, False),
+    ({"qualifier": "hasPart"}, False),
+    ({"qualifier": "is", "qualifier_kind": "model"}, False),
+    ({"qualifier": "is", "scope": "component", "component_id": "subunit_a"}, False),
+    ({"qualifier": "is", "component_id": "subunit_a"}, False),
+    ({"qualifier": ""}, False),
+])
+def test_identified_requires_an_exact_whole_entity_biological_assertion(fields, identified):
+    document = translated()
+    gene = find_element(document, sid="TP53", element_kind="species")
+    annotation = {"term": "NCBI:7157", "scope": "whole_entity", **fields}
+    gene["existing_annotations"] = [annotation]
+    assert summary_category(document, gene) == ("identified" if identified else "suggested")
+    assert filter_keeps(document, gene, "identified") is identified
+    assert gene["existing_annotations"] == [annotation]
 
 
 def test_rejecting_every_visible_candidate_updates_suggested_counts():
