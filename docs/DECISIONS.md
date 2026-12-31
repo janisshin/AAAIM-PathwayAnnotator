@@ -52,6 +52,10 @@ Source pins:
 
 The architecture is approved. Runtime feasibility remains subject to implementation testing. No final web framework, packaging mechanism or SBML writer implementation has been approved. D012 and D013 remain in force. AAAIM remains the sole computational annotation engine.
 
+## D015 Native local inference in AAAIM
+
+**Approved by the Project Maintainer.** Original AAAIM owns native local LLM provider support. PathwayAnnotator will consume AAAIM’s native inference interface through the existing companion integration. This supersedes the companion-side provider workaround considered in Phase 4B.4A. Approval establishes architectural ownership. Implementation remains a separate phase. [Targeted investigation](reports/phase_4b_4a_local_inference_investigation.md#targeted-metabollm-findings)
+
 ## Open decisions
 
 Exact workspace paths, standalone-compatible packaging, licensing, attribution and redistribution remain open. The Project Maintainer reported PathwayAnnotator adaptation permission. Official upstream endorsement remains unverified. Runtime GUI compatibility, frontend extraction and SBML round-trip fidelity remain unverified. [Licensing inventory](audits/pathwayannotator_licensing_inventory.md) · [D014](#d014-gui-integration-architecture)
