@@ -1,8 +1,8 @@
 # Phase 4B — Live species annotation
 
-**Submitted for independent source review and Project Maintainer approval. Phase 4B remains open.** This checkpoint adds explicit species annotation to the locally imported model session. Independent source review found no confirmed implementation blocker. Real pinned AAAIM interoperability is still unverified. [Authorization](../prompts/phase_4b.md) · [Phase 4A closure](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/d91e186019b9ff19d80ed3ec73f44bc804c1af3c)
+**Submitted for independent source review and Project Maintainer approval. Phase 4B remains open.** This checkpoint adds explicit species annotation to the locally imported model session and records an authorized isolated offline check against the real pinned AAAIM species workflow. Live provider inference remains unauthorized and unverified. [Authorization](../prompts/phase_4b.md) · [Isolated interoperability authorization](../prompts/phase_4b_isolated_interop.md) · [Phase 4A closure](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/d91e186019b9ff19d80ed3ec73f44bc804c1af3c)
 
-The implementation remains at [`ed5576383378dd143f80d8f1ed7c7749612ebd33`](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/ed5576383378dd143f80d8f1ed7c7749612ebd33) on `phase/4b-live-species-annotation`. This verification recorded findings only. No worker, adapter or frontend code was changed.
+The implementation remains at [`ed5576383378dd143f80d8f1ed7c7749612ebd33`](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/ed5576383378dd143f80d8f1ed7c7749612ebd33) on `phase/4b-live-species-annotation`. The previous verification checkpoint at [`c2a2ff216d1f0d4e4651a5b1c5e7d8b46d758cfb`](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/c2a2ff216d1f0d4e4651a5b1c5e7d8b46d758cfb) recorded that no pin checkout was available. This checkpoint adds a synthetic fixture and offline interoperability tests. No worker, adapter or frontend code was changed.
 
 ## AAAIM entry point and configuration
 
@@ -29,11 +29,11 @@ Verification used a synthetic AAAIM module behind the real subprocess entry poin
 
 Those tests did not import the pinned AAAIM package.
 
-## Pinned AAAIM integration verification
+## Previous pinned AAAIM integration verification
 
-This was a read-only-first check against `sys-bio/AAAIM@fdbd0ab5d23809bb59b7e0cb4b0e77323a4eec2f`. Nearby protected AAAIM trees were inspected and were not modified. No dependency was installed, no reference archive was downloaded, and no paid provider call was made.
+The `c2a2ff2` checkpoint was a read-only-first check against `sys-bio/AAAIM@fdbd0ab5d23809bb59b7e0cb4b0e77323a4eec2f`. Nearby protected AAAIM trees were inspected and were not modified. No dependency was installed, no reference archive was downloaded, and no paid provider call was made.
 
-### Local checkout, interpreter and resources
+### Local checkout, interpreter and resources at `c2a2ff2`
 
 | Check | Result | Evidence |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ This was a read-only-first check against `sys-bio/AAAIM@fdbd0ab5d23809bb59b7e0cb
 
 The species path loads dictionaries from the checkout `data/` directory and raises `FileNotFoundError` when a required file is absent. The worker maps that exception to `resources`. [Pinned data loaders](https://github.com/sys-bio/AAAIM/blob/fdbd0ab5d23809bb59b7e0cb4b0e77323a4eec2f/core/database_search.py#L82-L140)
 
-### Import and API compatibility
+### Import and API compatibility at `c2a2ff2`
 
 Pinned modules could not be imported, because no local checkout exists at the pin. Nearby unpinned trees imported `core.annotate_model` under Python 3.12 with bytecode writes disabled. That import is not evidence of pin compatibility.
 
@@ -62,15 +62,15 @@ Published pin sources were compared with the worker:
 - Default species rows include `id`, `type`, `annotation`, `identity`, `identity_rank`, `qualifier`, `status`, `component_id`, `component_name` and `component_type`. `identity_status` and `qualifier_status` are added only when `predict_qualifiers=True`. The worker leaves that option at the pinned default `False`. The adapter already treats those columns as optional.
 - For models with 50 or fewer species, the default `chunk_size`, a missing LLM body returns `{"error": "No response from LLM"}` and a provider exception returns `{"error": "LLM query failed: ..."}`. The worker maps those prefixes to `provider`. Chunked runs log `No response from LLM for chunk`, `LLM query failed for chunk` and `Failed to format prompt for chunk`; the worker watches those messages.
 
-No concrete worker/API mismatch was demonstrated against the published pin. Runtime import of the installed pin remains **UNVERIFIED**.
+No concrete worker/API mismatch was demonstrated against the published pin. Runtime import of the installed pin remained **UNVERIFIED** at that checkpoint.
 
-### Offline pinned workflow test
+### Offline pinned workflow test at `c2a2ff2`
 
-**UNVERIFIED.** The environment does not support a deterministic offline integration test of the actual pinned workflow. There is no pin checkout to place on `sys.path`, and the companion refuses the nearby trees. The existing fake AAAIM module was not used as a substitute for this check. Network access and provider calls were not attempted.
+**UNVERIFIED.** The environment did not support a deterministic offline integration test of the actual pinned workflow. There was no pin checkout to place on `sys.path`, and the companion refuses the nearby trees. The existing fake AAAIM module was not used as a substitute for this check. Network access and provider calls were not attempted.
 
-### Status translation
+### Status translation at `c2a2ff2`
 
-Companion-side translation was checked with the existing Phase 2 fixture and with pin-shaped rows that omit `identity_status`. This is adapter evidence, not a real AAAIM run.
+Companion-side translation was checked with the existing Phase 2 fixture and with pin-shaped rows that omit `identity_status`. This was adapter evidence, not a real AAAIM run.
 
 | Case | Companion translation | Real pinned AAAIM output |
 | --- | --- | --- |
@@ -79,26 +79,133 @@ Companion-side translation was checked with the existing Phase 2 fixture and wit
 | Component-level recommendation with `component_id` | `scope = component`, `recommendation_available` | UNVERIFIED |
 | Provider-acquisition failure | Run state `failed` with a sanitized provider reason; previous results retained. Distinct from a completed no-candidate result. | UNVERIFIED against real AAAIM |
 
-The contract defines `unavailable` as no rows supplied, or a planned reaction dry-run. An existing-only species row is a different source shape. The overview still uses the existing whole-entity identity assertion, so the molecule is not shown as an inference error. This was already accepted adapter behaviour from Phase 2. It was not changed here, because the real pin output path was not executed and no Phase 4B runtime defect was demonstrated.
+The contract defines `unavailable` as no rows supplied, or a planned reaction dry-run. An existing-only species row is a different source shape. The overview still uses the existing whole-entity identity assertion, so the molecule is not shown as an inference error. This was already accepted adapter behaviour from Phase 2.
 
-### Manual GUI check
+### Manual GUI check at `c2a2ff2`
 
 The already-built frontend was served from `http://127.0.0.1:8765/`. `fixtures/synthetic_phase4a_model.xml` was imported. The Species annotation panel showed **Not run**. Provider confirmation was dismissed. No `/api/species` request was sent. `S_OUT`, `S_MOD` and `R_IMPORT` remained **Not run**. `S_IN` remained Identified from its existing ChEBI assertion. No worker started.
 
-### Blockers and smallest remedy
+## Authorized isolated AAAIM integration environment
 
-Phase 4B stays open until real pin interoperability is shown. The smallest justified next step, requiring separate authorization, is:
+This checkpoint follows independent acceptance of the `c2a2ff2` documentation and Project Maintainer authorization for isolated environment setup and offline interoperability verification. No screenshot was generated, no paid API call was made, and Phase 4C was not started.
 
-1. Create an independently managed checkout of `sys-bio/AAAIM` at `fdbd0ab5d23809bb59b7e0cb4b0e77323a4eec2f` outside the protected AAAIM worktrees. Do not retarget those protected trees.
-2. Point `AAAIM_CHECKOUT` at that checkout and confirm Git HEAD plus clean `core`/`utils`.
-3. If pin import then fails, install only the missing declared packages, currently `openpyxl` and `lxml`, into the Python 3.12 environment.
-4. Confirm the pin checkout contains the tracked direct-search dictionaries under `data/chebi`, `data/uniprot` and `data/ncbigene`. Nearby copies may be reused only after that checkout exists and only with authorization.
-5. Rerun the offline mocked-provider integration test against that real checkout, covering worker invocation, result translation and the GUI contract, with network and provider calls blocked.
+### Isolated checkout
+
+An independent checkout of `sys-bio/AAAIM` was created at:
+
+`C:\Users\janis\Documents\software_projects\janisshin\AAAIM-sys-bio-fdbd0ab5`
+
+The directory is outside the companion repository and outside the protected AAAIM worktrees. It was established with a new Git repository, a depth-1 fetch of the exact pin, and a detached checkout. Nearby unpinned trees were not used as substitutes.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Isolated checkout HEAD | PASS | `fdbd0ab5d23809bb59b7e0cb4b0e77323a4eec2f` |
+| Tracked `core`, `utils` and `data` | PASS | `git status --porcelain` is empty. `git diff --quiet HEAD -- core utils data` succeeded. |
+| Direct-search dictionary blobs | PASS | Working-tree hashes matched `HEAD` for `data/chebi/cleannames2chebi.lzma`, `data/chebi/chebi2label.lzma`, `data/ncbigene/names2ncbigene_bigg_organisms_protein-coding.lzma`, `data/ncbigene/ncbigene2label_bigg_organisms_protein-coding_added.lzma`, `data/uniprot/names2uniprot_human+mouse+rat.lzma` and `data/uniprot/uniprot2label_human+mouse+rat.lzma`. |
+| Protected upstream HEAD | PASS | Remained `27cfe4f243d658bb5fc9391a95ada90c11e42bbf`. |
+| Protected fork HEAD | PASS | Remained `05118d35e4ea26eaa5acba064a3f0172a4aac617`. Existing local fork modifications were not altered by this work. |
+| Windows working-tree text hashes | Observation | `git hash-object` without Git filters differed for mixed or CRLF files including `core/__init__.py`, `core/database_search.py` and `requirements.txt`. Git still treats those files as unmodified. |
+
+`AAAIM_CHECKOUT` for this integration environment is the isolated checkout path above. The companion `checkout_path()` check accepted that directory only at the pin.
+
+### Isolated Python environment
+
+A dedicated virtual environment was created at:
+
+`C:\Users\janis\Documents\software_projects\janisshin\AAAIM-phase4b-integration-venv`
+
+It uses Python `3.12.10`. Global Python and existing project environments were not modified. Because the environment started empty, the pin's declared `requirements.txt` packages were installed there, together with `pytest` for the interoperability tests. That declared set includes a large transitive stack, including `chromadb`, `sentence-transformers`, `transformers` and `torch`. No scientific default was changed to avoid those packages. No version conflict blocked the import.
+
+Observed package versions in the dedicated environment:
+
+| Package | Version |
+| --- | --- |
+| python-libsbml | 5.20.5 |
+| pandas | 2.2.3 |
+| openpyxl | 3.1.5 |
+| numpy | 2.2.2 |
+| rapidfuzz | 4.0.1 |
+| dotenv | 0.9.9 |
+| rdflib | 7.1.4 |
+| lxml | 6.2.1 |
+| antimony | 2.15.0 |
+| openai | 1.78.1 |
+| requests | 2.34.2 |
+| compress-pickle | 2.1.0 |
+| chromadb | 1.0.11 |
+| tqdm | 4.70.2 |
+| sentence-transformers | 6.3.0 |
+| transformers | 5.16.1 |
+| torch | 2.16.0 |
+| pytest | 9.2.0 |
+
+`openpyxl` and `lxml` are present in this environment. They were among the packages missing from the earlier global Python 3.12 check.
+
+### Reference resources
+
+The isolated checkout already contains the tracked direct-search dictionaries used by the pinned loaders. No external reference dataset was downloaded.
+
+| Resource | Result |
+| --- | --- |
+| ChEBI `cleannames2chebi.lzma` and `chebi2label.lzma` | PASS, pin-tracked and hash-matched |
+| NCBI Gene default names and added label files | PASS, pin-tracked and hash-matched |
+| UniProt default human+mouse+rat names and labels | PASS, pin-tracked and hash-matched |
+| Offline mocked species run loaded those dictionaries | PASS, the real workflow completed without `FileNotFoundError` |
+
+### Runtime import and entry point
+
+**PASS.** In the dedicated environment, `from core import annotate_model` loaded `core.annotation_workflow.annotate_model` from the isolated checkout. `AnnotationResult` is available from `core.feedback`. `tests/test_pinned_species_interop.py::test_pinned_checkout_imports_public_species_entry_point` confirms the callable, the result type, and that the implementation file belongs to the configured checkout.
+
+The worker still launches `sys.executable -I -B`. Isolated mode continues to load a `sitecustomize.py` from the interpreter site-packages. The interoperability tests use that hook only while a test is running, then restore or remove it. After the runs, `sitecustomize.py` was absent from the dedicated environment.
+
+### Offline real-AAAIM interoperability test
+
+**PASS** for the authorized offline path, with the findings below. The tests skip unless `AAAIM_CHECKOUT` verifies as the pin. They call the real `ReviewSession.start_species` path, which launches `companion.species_worker` against the isolated checkout. The synthetic replacement module is not used.
+
+Provider traffic is replaced by a temporary `sitecustomize.py` mock of `openai.OpenAI`. Socket and `requests` calls raise. The mock returns a deterministic synthetic species response, or raises a mocked provider failure. Network access and external provider calls were blocked. Dummy test credentials were used only inside the test process.
+
+The fixture is `fixtures/synthetic_phase4b_species_model.xml`. It contains slash-form and colon-form existing ChEBI annotations, an unmatched name, an existing-only lactate assertion, a synthetic complex, and one reaction.
+
+| Path | Result | Evidence |
+| --- | --- | --- |
+| Worker launch and pinned import | PASS | Completed run against the pin; provenance `source_pin_aaaim` equals the pin |
+| Species-only annotation | PASS | Worker still calls `annotate="species"` with the pinned defaults |
+| AAAIM output generation | PASS | Real `AnnotationResult.species_recommendations_df` was written and loaded |
+| Interchange translation | PASS with finding | Adapter produced contract 1.2 species results |
+| Species review statuses | PASS with finding | `summary_category` matched Identified, No candidate and Suggested for the fixture cases |
+| Original SBML preservation | PASS | Session source bytes remained the imported fixture bytes |
+| Legitimate no-candidate | PASS | `S_UNK` translated to `no_candidate` with empty recommendations |
+| Existing-only | PASS with finding | `S_LAC` retained `CHEBI:24996` and overview Identified. Engine status is `no_candidate` because AAAIM also emitted an empty unmatched row |
+| Component recommendation | PASS | `S_CPLX` produced component-scoped gene and chemical recommendations; overview Suggested |
+| Provider failure | PASS | Mocked provider failure produced a failed run, sanitized provider messaging, and no installed `run_id` |
+| Reaction unevaluated | PASS | `R_KEEP` has no `engine_result` |
+| Colon-form identifiers.org URI | Observation | The companion importer displayed `CHEBI:17234` for `S_COLON`. Pinned AAAIM collected existing ChEBI annotations only from the slash form `https://identifiers.org/chebi/CHEBI:<id>`, so `S_COLON` was `predicted only` |
+
+The existing-only translation finding is recorded rather than silently corrected. Phase 2's saved-output fixture represents lactate as a single `original only` row, which the adapter maps to `unavailable` while the overview stays Identified. Real pinned AAAIM, when the provider returns no new lactate candidate, emits both the `original only` row and an empty unmatched row. The current adapter then maps the mixed rows to `no_candidate`. The list overview remains Identified because the existing whole-entity identity assertion is still present. Details would show the existing annotation and the engine note for No candidate. No adapter change was made in this checkpoint, because that mapping is a contract decision for independent review.
+
+Pinned AAAIM URI collection was not changed. The companion importer continues to display both URI forms as existing annotations.
+
+Browser rendering of a live pinned run was **UNVERIFIED**. Review statuses were checked through the same `summary_category` rule used by the GUI. The existing six browser tests, which still use the synthetic worker, passed in this environment with headless Edge.
+
+### Current automated results
+
+- Dedicated-environment non-browser suite, including the three pinned interoperability tests: **74 passed**. `python -m pytest -p no:cacheprovider tests -q --ignore=tests/test_review_browser.py` needs a writable pytest temporary directory. The default Windows temp location `...\Temp\pytest-of-janis` produced `PermissionError` during setup of two `tests/test_species_run.py` tests; a writable `--basetemp` under `.local` completed those tests.
+- Without `AAAIM_CHECKOUT`, the three pinned interoperability tests are skipped.
+- Browser regressions with the already-built frontend: **6 passed**.
+- Live provider smoke test: **UNVERIFIED**. Credentials were not used for a real call.
+
+### Remaining limits
+
+Phase 4B stays open for independent review of this checkpoint. Remaining unverified items:
+
+1. A live provider smoke test, which requires separate authorization.
+2. Browser rendering of results produced by the real pinned worker.
+3. Whether the existing-only mixed-row translation should remain `no_candidate` or follow the Phase 2 `unavailable` mapping.
 
 No implementation correction was made. Phase 4C has not begun.
 
 ## Manual review
 
-For manual review in this workspace, use the already-built frontend. Start or restart the local bridge from the repository root with Python 3.12 using `python -m companion.bridge`. Open `http://127.0.0.1:8765/`, import `fixtures/synthetic_phase4a_model.xml`, and open **Species annotation** in the toolbar. Verify the Not run state, model entry and credential availability. Dismiss the provider confirmation to check that the model stays unevaluated. Provider execution is subject to separate authorization for a real smoke test.
+For manual review in this workspace, use the already-built frontend. Start or restart the local bridge from the repository root with the dedicated Python 3.12 environment, with `AAAIM_CHECKOUT` pointing at the isolated pin checkout. Open `http://127.0.0.1:8765/`, import `fixtures/synthetic_phase4a_model.xml` or `fixtures/synthetic_phase4b_species_model.xml`, and open **Species annotation** in the toolbar. Verify the Not run state, model entry and credential availability. Dismiss the provider confirmation to check that the model stays unevaluated. Provider execution is subject to separate authorization for a real smoke test.
 
-The implementation changes `companion/bridge.py`, `companion/species_run.py`, `companion/species_worker.py`, the frontend and Session Log integration, and the focused worker and browser tests. A forced bridge termination can leave temporary worker files outside the repository.
+The implementation changes `companion/bridge.py`, `companion/species_run.py`, `companion/species_worker.py`, the frontend and Session Log integration, and the focused worker and browser tests. This checkpoint adds `fixtures/synthetic_phase4b_species_model.xml` and `tests/test_pinned_species_interop.py`. A forced bridge termination can leave temporary worker files outside the repository.

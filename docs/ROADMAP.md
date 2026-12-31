@@ -70,7 +70,7 @@ Use saved AAAIM outputs or cleared fixtures to build the smallest useful Pathway
 Approved implementation sequence:
 
 - **Phase 4A — Model import and session management.** Closed following manual approval and independent source review. [Closure](reports/phase_4a_report.md#phase-4a-closure)
-- **Phase 4B — Live species annotation.** Checkpoint submitted for review. [Report](reports/phase_4b_report.md)
+- **Phase 4B — Live species annotation.** Checkpoint submitted for review, including isolated offline pin interoperability. [Report](reports/phase_4b_report.md)
 - **Phase 4C — Working-model annotation application, manual editing, and undo/redo.**
 - **Phase 4D — Live reaction annotation and reviewed species evidence handoff.**
 - **Phase 4E — Safe annotated-model export.**
