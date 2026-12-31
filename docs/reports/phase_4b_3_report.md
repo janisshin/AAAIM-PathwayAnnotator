@@ -85,3 +85,15 @@ Use the already-built frontend. Start the local bridge with `python -m companion
 3. Reject the `TP53` recommendation and confirm its source becomes —. Restore it and confirm the source returns to AAAIM.
 4. Import `fixtures/synthetic_phase4a_model.xml`. Confirm `S_IN` is Existing model and Details say annotation has not been run. Confirm `S_OUT` source is —.
 5. Overview counts and filters should match the previous checkpoint.
+
+## Maintainer GUI review corrections
+
+The corrections start from the [reviewed Phase 4B.3 checkpoint](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/879c3d20f7fa48974ed904e9befc930ffb05ff9c). Details shows the **Existing model annotations** heading, explanation and list only when the element has existing entries. The condition reads the annotation list directly. Biological, bibliographic, model-qualified and component-scoped entries remain visible, including for elements that do not count as Identified. The **AAAIM recommendations** section and its review controls stay available. Saved-output Details uses the same empty-section rule and retains manual review controls.
+
+The **Session log** starts collapsed and displays the latest event. Events continue to accumulate while it is closed, including inference start, completion and failure. Opening the log reveals the full history. The toggle, clipboard and expanded scrolling behavior remain available.
+
+**Verification.** The regression suite passed **90 tests** across two runs, including seven browser tests and three pinned offline interoperability tests. Browser coverage exercises populated and empty annotation sections, the recommendations path, log accumulation and history, clipboard access in both states, expanded scrolling, and collapse during inference. The offline release build passed with `trunk build --release --offline`.
+
+For manual review, use the existing local build. Open `S_OUT` Details in the synthetic imported model and check that it shows **AAAIM recommendations** without an empty existing-annotations section. Open `S_IN` Details to see the existing ChEBI annotation. Verify that **Show log** displays the history, **Hide log** restores the latest-event summary, and **Copy log** works in either state.
+
+Phase 4B.3 remains open for independent source review and maintainer approval.

@@ -728,9 +728,13 @@ fn Details(kind: String, sid: String) -> impl IntoView {
                     </p>
                     {if imported_model(&doc) {
                         view! {
-                            <h4>"Existing model annotations"</h4>
-                            <p class="muted">"These annotations originated from the imported SBML. Their presence does not mean AAAIM has scientifically validated them."</p>
-                            {annotation_list(item.get("existing_annotations"), true)}
+                            {item.get("existing_annotations")
+                                .filter(|annotations| annotations.as_array().is_some_and(|rows| !rows.is_empty()))
+                                .map(|annotations| view! {
+                                    <h4>"Existing model annotations"</h4>
+                                    <p class="muted">"These annotations originated from the imported SBML. Their presence does not mean AAAIM has scientifically validated them."</p>
+                                    {annotation_list(Some(annotations), true)}
+                                })}
                             {aaaim_details(&doc, &item, ctx)}
                         }.into_any()
                     } else {
@@ -756,10 +760,11 @@ fn AnnotationEditor(item: Value) -> impl IntoView {
     let item_add = item.clone();
     view! {
         <div class="annotation">
-            <h4>"Existing model annotations"</h4>
-            <p class="muted">"These annotations were already recorded on the model element. They are distinct from AAAIM recommendations."</p>
-            <ul class="terms edit">
-                {existing.into_iter().map(|annotation| {
+            {(!existing.is_empty()).then(|| view! {
+                <h4>"Existing model annotations"</h4>
+                <p class="muted">"These annotations were already recorded on the model element. They are distinct from AAAIM recommendations."</p>
+                <ul class="terms edit">
+                    {existing.into_iter().map(|annotation| {
                     let url = annotation_url(&annotation).unwrap_or_default();
                     let term = text(&annotation, "term");
                     let qualifier = text(&annotation, "qualifier");
@@ -796,8 +801,9 @@ fn AnnotationEditor(item: Value) -> impl IntoView {
                             </button>
                         </li>
                     }
-                }).collect_view()}
-            </ul>
+                    }).collect_view()}
+                </ul>
+            })}
             <div class="add-term">
                 <span class="muted">"Add: this "</span>
                 <select class="qualifier-menu" on:change=move |ev| add_q.set(event_target_value(&ev))>

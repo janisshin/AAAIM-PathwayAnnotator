@@ -66,7 +66,7 @@ impl SessionLog {
 
 #[component]
 pub fn SessionLogPanel(log: SessionLog) -> impl IntoView {
-    let expanded = RwSignal::new(true);
+    let expanded = RwSignal::new(false);
     let following = RwSignal::new(true);
     let last_scroll_top = RwSignal::new(0);
     let copy_status = RwSignal::new("");

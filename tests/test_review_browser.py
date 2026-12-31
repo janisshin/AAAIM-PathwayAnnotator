@@ -325,8 +325,11 @@ def test_identity_progress_uses_qualifier_family_and_scope(bridge_url):
                     await playwright.expect(row(page, sid).locator(".row")).to_contain_text("Not run")
                     await playwright.expect(row(page, sid).locator(".row .source")).to_have_text("—")
                     await row(page, sid).get_by_role("button", name="Details").click()
-                    await playwright.expect(row(page, sid).locator(".details")).to_contain_text(annotation)
-                    await playwright.expect(row(page, sid).locator(".details")).to_contain_text("Annotation has not been run.")
+                    details = row(page, sid).locator(".details")
+                    await playwright.expect(details.get_by_role("heading", name="Existing model annotations")).to_be_visible()
+                    await playwright.expect(details).to_contain_text("originated from the imported SBML")
+                    await playwright.expect(details).to_contain_text(annotation)
+                    await playwright.expect(details).to_contain_text("Annotation has not been run.")
                 await page.get_by_role("button", name="Identified", exact=True).click()
                 await playwright.expect(page.locator("li.item")).to_have_count(1)
                 await playwright.expect(row(page, "S_IN")).to_be_visible()
@@ -362,8 +365,8 @@ def test_session_log_retains_history_copies_text_and_follows_only_at_bottom(brid
                 body = panel.locator(".session-log-body")
                 hide = panel.get_by_role("button", name="Hide log")
                 show = panel.get_by_role("button", name="Show log")
-                await playwright.expect(hide).to_have_attribute("aria-expanded", "true")
-                await playwright.expect(body).to_be_visible()
+                await playwright.expect(show).to_have_attribute("aria-expanded", "false")
+                await playwright.expect(body).to_be_hidden()
                 await playwright.expect(entries).to_have_count(2)
                 assert await panel.evaluate(
                     "node => Boolean(node.compareDocumentPosition(document.querySelector('.overview')) & Node.DOCUMENT_POSITION_FOLLOWING)"
@@ -380,9 +383,6 @@ def test_session_log_retains_history_copies_text_and_follows_only_at_bottom(brid
                 await playwright.expect(entries.last).to_contain_text("Model import failed. Invalid or unsupported SBML")
                 await playwright.expect(entries.last).to_have_attribute("data-severity", "ERROR")
                 await playwright.expect(panel).not_to_contain_text(sentinel)
-                await hide.click()
-                await playwright.expect(show).to_have_attribute("aria-expanded", "false")
-                await playwright.expect(body).not_to_be_visible()
                 await upload(source)
                 await playwright.expect(panel.locator(".session-log-summary")).to_have_text(
                     "SUCCESS · Local SBML model imported.",
@@ -404,8 +404,20 @@ def test_session_log_retains_history_copies_text_and_follows_only_at_bottom(brid
                 assert sentinel not in copied
 
                 await show.click()
+                await playwright.expect(hide).to_have_attribute("aria-expanded", "true")
                 await playwright.expect(body).to_be_visible()
                 await playwright.expect(entries).to_have_count(5)
+                history = await entries.all_text_contents()
+                await page.evaluate("navigator.clipboard.writeText('clipboard replaced')")
+                await panel.get_by_role("button", name="Copy log").click()
+                await playwright.expect(panel.get_by_role("status").filter(has_text="Log copied.")).to_be_visible()
+                assert await page.evaluate("navigator.clipboard.readText()") == copied
+                await hide.click()
+                await playwright.expect(show).to_have_attribute("aria-expanded", "false")
+                await playwright.expect(body).to_be_hidden()
+                await show.click()
+                await playwright.expect(body).to_be_visible()
+                assert await entries.all_text_contents() == history
                 # A shorter viewport makes the scroll behavior test independent of font sizing.
                 await body.evaluate("""node => {
                     node.style.maxHeight = '40px';
@@ -473,10 +485,12 @@ def test_live_species_toolbar_cancellation_retry_and_review(bridge_url, species_
                 await run.click()
                 assert "model-derived information to OpenAI" in dialogs[-1]
                 assert not species_workers
-                await page.get_by_role("button", name="Hide log").click()
+                log_toggle = page.get_by_role("button", name="Show log")
+                await playwright.expect(log_toggle).to_have_attribute("aria-expanded", "false")
                 page.once("dialog", lambda dialog: dialog.accept())
                 await run.click()
                 await playwright.expect(status).to_contain_text("Running")
+                await playwright.expect(log_toggle).to_have_attribute("aria-expanded", "false")
                 await playwright.expect(status.get_by_label("Elapsed time")).to_be_visible()
                 await playwright.expect(status.get_by_role("progressbar")).to_be_visible()
                 await playwright.expect(upload).to_be_disabled()
@@ -512,6 +526,8 @@ def test_live_species_toolbar_cancellation_retry_and_review(bridge_url, species_
                 await playwright.expect(row(page, "S_OUT").locator(".row .source")).to_have_text("AAAIM")
                 await row(page, "S_OUT").get_by_role("button", name="Details").click()
                 details = row(page, "S_OUT").locator(".details")
+                await playwright.expect(details.get_by_role("heading", name="Existing model annotations")).to_have_count(0)
+                await playwright.expect(details.get_by_role("heading", name="AAAIM recommendations")).to_be_visible()
                 await playwright.expect(details).to_contain_text("Synthetic gene component")
                 await details.get_by_role("button", name="Accept", exact=True).click()
                 await playwright.expect(details).to_contain_text("Accepted as a review decision")
@@ -527,6 +543,14 @@ def test_live_species_toolbar_cancellation_retry_and_review(bridge_url, species_
                 assert "discards their review decisions" in dialogs[-1]
                 await playwright.expect(details).to_contain_text("Accepted as a review decision")
                 assert len(species_workers) == 2
+                await page.get_by_role("button", name="Hide log").click()
+                await page.get_by_role("textbox", name="Model", exact=True).fill("gpt-test-fail")
+                page.once("dialog", lambda dialog: dialog.accept())
+                await run.click()
+                await playwright.expect(status).to_contain_text("Failed")
+                await playwright.expect(log_toggle).to_have_attribute("aria-expanded", "false")
+                await playwright.expect(page.locator(".session-log-summary")).to_contain_text("ERROR")
+                await playwright.expect(details).to_contain_text("Accepted as a review decision")
             finally:
                 bridge.SESSION.shutdown_species()
                 await browser.close()
@@ -568,7 +592,12 @@ def test_annotation_source_column_and_details_provenance(bridge_url):
                 await row(page, "TP53").get_by_role("button", name="Restore").click()
                 await page.get_by_role("button", name="All", exact=True).click()
                 await playwright.expect(row(page, "TP53").locator(".row .source")).to_have_text("AAAIM")
-
+                gene_details = row(page, "TP53").locator(".details")
+                await playwright.expect(gene_details.get_by_role("heading", name="Existing model annotations")).to_have_count(0)
+                await playwright.expect(gene_details).not_to_contain_text("were already recorded")
+                await playwright.expect(gene_details.locator(".terms.edit")).to_have_count(0)
+                await playwright.expect(gene_details.get_by_role("button", name="Add", exact=True)).to_be_visible()
+                await playwright.expect(gene_details.get_by_role("heading", name="AAAIM recommendations")).to_be_visible()
                 page.once("dialog", lambda dialog: dialog.accept())
                 await page.get_by_label("Open model").set_input_files({
                     "name": "model.xml", "mimeType": "application/xml", "buffer": source,
@@ -577,11 +606,15 @@ def test_annotation_source_column_and_details_provenance(bridge_url):
                 await playwright.expect(row(page, "S_IN").locator(".row .source")).to_have_text("Existing model")
                 await playwright.expect(row(page, "S_OUT").locator(".row .source")).to_have_text("—")
                 await row(page, "S_OUT").get_by_role("button", name="Details").click()
-                await playwright.expect(row(page, "S_OUT").locator(".details")).to_contain_text(
-                    "Annotation has not been run."
-                )
+                details = row(page, "S_OUT").locator(".details")
+                await playwright.expect(details.get_by_role("heading", name="Existing model annotations")).to_have_count(0)
+                await playwright.expect(details).not_to_contain_text("originated from the imported SBML")
+                await playwright.expect(details.locator(".terms")).to_have_count(0)
+                await playwright.expect(details.get_by_role("heading", name="AAAIM recommendations")).to_be_visible()
+                await playwright.expect(details).to_contain_text("Annotation has not been run.")
                 await row(page, "S_IN").get_by_role("button", name="Details").click()
                 details = row(page, "S_IN").locator(".details")
+                await playwright.expect(details.get_by_role("heading", name="Existing model annotations")).to_be_visible()
                 await playwright.expect(details).to_contain_text("originated from the imported SBML")
                 await playwright.expect(details).to_contain_text("CHEBI:17234")
                 await playwright.expect(details).to_contain_text("Annotation has not been run.")
