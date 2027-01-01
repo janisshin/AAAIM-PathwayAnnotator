@@ -711,3 +711,86 @@ def test_annotation_results_groups_follow_engine_provenance(bridge_url):
                 await browser.close()
 
     asyncio.run(check())
+
+
+def test_local_provider_controls_are_available_for_configuration_but_blocked_at_production_pin(bridge_url):
+    fixture = Path(__file__).resolve().parents[1] / "fixtures" / "synthetic_phase4a_model.xml"
+
+    async def check():
+        async with playwright.async_playwright() as api:
+            browser = await launch_browser(api)
+            try:
+                page = await browser.new_page()
+                await page.goto(bridge_url)
+                await page.get_by_label("Open model").set_input_files(fixture)
+                await page.get_by_role("button", name="Species annotation", exact=True).click()
+                provider = page.get_by_label("LLM provider")
+                await provider.select_option("local")
+                panel = page.get_by_role("region", name="Species annotation configuration")
+                await playwright.expect(panel.get_by_label("Local model directory")).to_be_editable()
+                await playwright.expect(panel.get_by_role("textbox")).to_have_count(1)
+                await playwright.expect(panel.get_by_role("combobox")).to_have_count(1)
+                await playwright.expect(panel).to_contain_text("Compute device: CUDA (GPU 0)")
+                await playwright.expect(panel).to_contain_text("Quantization: 4-bit NF4")
+                await playwright.expect(panel).to_contain_text("Inference runs locally without an external LLM provider or API credentials.")
+                await playwright.expect(panel.get_by_role("status")).to_contain_text(
+                    "Native local inference is unavailable with the production AAAIM revision."
+                )
+                await playwright.expect(panel.get_by_role("button", name="Run species annotation")).to_be_disabled()
+                await provider.select_option("openrouter")
+                await playwright.expect(panel.get_by_role("textbox", name="Model", exact=True)).to_be_visible()
+                await playwright.expect(panel.get_by_label("Local model directory")).to_have_count(0)
+                await playwright.expect(panel).to_contain_text("OPENROUTER_API_KEY")
+                await playwright.expect(panel.get_by_role("button", name="Run species annotation")).to_be_enabled()
+            finally:
+                await browser.close()
+
+    asyncio.run(check())
+
+
+def test_mocked_local_provider_skips_external_consent_and_preserves_review_replacement_prompt(
+    bridge_url, local_species_workers, local_model_directory,
+):
+    fixture = Path(__file__).resolve().parents[1] / "fixtures" / "synthetic_phase4a_model.xml"
+    directory = local_model_directory()
+
+    async def check():
+        async with playwright.async_playwright() as api:
+            browser = await launch_browser(api)
+            try:
+                page = await browser.new_page()
+                dialogs = []
+
+                async def decline(dialog):
+                    dialogs.append(dialog.message)
+                    await dialog.dismiss()
+
+                page.on("dialog", decline)
+                await page.goto(bridge_url)
+                await page.get_by_label("Open model").set_input_files(fixture)
+                await page.get_by_role("button", name="Species annotation", exact=True).click()
+                await page.get_by_label("LLM provider").select_option("local")
+                await page.get_by_label("Local model directory").fill(str(directory))
+                run = page.get_by_role("button", name="Run species annotation")
+                async with page.expect_request(lambda req: req.url.endswith("/api/species") and req.method == "POST") as request:
+                    await run.click()
+                assert (await request.value).post_data_json == {
+                    "provider": "local", "model_dir": str(directory), "replace_review": False,
+                }
+                status = page.get_by_role("region", name="Species annotation status")
+                await playwright.expect(status).to_contain_text("Completed")
+                assert dialogs == []
+                await row(page, "S_OUT").get_by_role("button", name="Details").click()
+                details = row(page, "S_OUT").locator(".details")
+                await details.get_by_role("button", name="Accept", exact=True).click()
+                await playwright.expect(details).to_contain_text("Accepted as a review decision")
+                await run.click()
+                assert dialogs == ["A successful run replaces the previous species results and discards their review decisions."]
+                assert len(local_species_workers) == 1
+                await playwright.expect(details).to_contain_text("Accepted as a review decision")
+                await playwright.expect(page.locator(".session-log")).not_to_contain_text(directory.name)
+            finally:
+                bridge.SESSION.shutdown_species()
+                await browser.close()
+
+    asyncio.run(check())

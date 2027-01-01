@@ -1,6 +1,6 @@
 # Phase 4B — Live species annotation
 
-**Phase 4B remains open.** The isolated offline pinned AAAIM interoperability checkpoint was accepted for continued Phase 4B work. Phase 4B.3 is closed. Phase 4B.4A is submitted for review as a read-only investigation. Local implementation and live inference remain unauthorized. The upstream identifiers.org URI compatibility fix is separately managed. [Authorization](../prompts/phase_4b.md) · [Phase 4B.3 closure](phase_4b_3_report.md#phase-4b3-closure) · [Phase 4B.4A investigation](phase_4b_4a_local_inference_investigation.md)
+**Phase 4B remains open.** Phase 4B.3 and Phase 4B.4A are closed. Phase 4B.4C begins with offline companion configuration and worker integration. The production AAAIM pin remains in place, and real-model verification proceeds separately in Phase 4B.4B. The upstream identifiers.org URI compatibility fix is separately managed. [Authorization](../prompts/phase_4b.md) · [4B.4A closure](phase_4b_4a_local_inference_investigation.md#phase-4b4a-closure) · [4B.4C.1 report](phase_4b_4c_1_report.md)
 
 The implementation remains at [`ed5576383378dd143f80d8f1ed7c7749612ebd33`](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/ed5576383378dd143f80d8f1ed7c7749612ebd33) on `phase/4b-live-species-annotation`. The previous verification checkpoint at [`c2a2ff216d1f0d4e4651a5b1c5e7d8b46d758cfb`](https://github.com/janisshin/AAAIM-PathwayAnnotator/commit/c2a2ff216d1f0d4e4651a5b1c5e7d8b46d758cfb) recorded that no pin checkout was available. This checkpoint adds a synthetic fixture and offline interoperability tests. No worker, adapter or frontend code was changed.
 
@@ -199,7 +199,7 @@ Browser rendering of a live pinned run was **UNVERIFIED**. Review statuses were 
 The isolated interoperability checkpoint remains the evidence for real pinned AAAIM execution. Remaining Phase 4B work:
 
 1. **4B.3 Annotation provenance.** Closed after independent source review and maintainer approval. The existing-only mixed-row engine status remains `no_candidate`, with the retained model annotation explained in the GUI. [Closure](phase_4b_3_report.md#phase-4b3-closure)
-2. **4B.4 Local LLM integration.** Phase 4B.4A read-only investigation submitted. Implementation requires separate authorization. [Investigation](phase_4b_4a_local_inference_investigation.md)
+2. **4B.4 Local LLM integration.** Phase 4B.4A is closed, Phase 4B.4B proceeds independently, and Phase 4B.4C.1 is submitted for independent review. [4B.4C.1 report](phase_4b_4c_1_report.md)
 3. **4B.5 End-to-end local inference verification.** Not started.
 4. **Gate 4B.** Maintainer approval and closure remain pending.
 5. Browser rendering of results produced by the real pinned worker remains unverified.

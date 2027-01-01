@@ -61,8 +61,13 @@ pub fn SpeciesConfig() -> impl IntoView {
     let ctx = expect_context::<Ctx>();
     let provider = RwSignal::new(String::new());
     let model = RwSignal::new(String::new());
+    let model_dir = RwSignal::new(String::new());
     let locked = move || ctx.run_request.get() || ctx.importing.get()
         || ctx.document.with(|doc| doc.as_ref().is_some_and(active));
+    let local_selected = move || provider.get() == "local";
+    let local_available = move || ctx.document.with(|doc| doc.as_ref().is_some_and(|doc| {
+        doc["session"]["native_local_available"].as_bool() == Some(true)
+    }));
     view! {
         <Show when=move || ctx.species_config.get() && ctx.document.with(|doc| doc.as_ref().is_some_and(imported_model))>
                 <section id="species-configuration" class="species-config-panel" aria-label="Species annotation configuration">
@@ -74,8 +79,22 @@ pub fn SpeciesConfig() -> impl IntoView {
                             <option value="">"Choose a provider"</option>
                             <option value="openai">"OpenAI"</option>
                             <option value="openrouter">"OpenRouter"</option>
+                            <option value="local">"Local model"</option>
                         </select>
                     </label>
+                    <Show when=local_selected>
+                        <label>"Local model directory"
+                            <input type="text" autocomplete="off" spellcheck="false"
+                                prop:value=move || model_dir.get()
+                                disabled=locked on:input=move |event| model_dir.set(event_target_value(&event))/>
+                        </label>
+                        <p class="muted">"Compute device: CUDA (GPU 0)"<br/>"Quantization: 4-bit NF4"</p>
+                        <p class="muted">"Inference runs locally without an external LLM provider or API credentials."</p>
+                        <Show when=move || !local_available()>
+                            <p role="status">"Native local inference is unavailable with the production AAAIM revision."</p>
+                        </Show>
+                    </Show>
+                    <Show when=move || !local_selected()>
                     <label>"Model"
                         <input type="text" maxlength="128" prop:value=move || model.get()
                             placeholder=move || match provider.get().as_str() {
@@ -99,10 +118,29 @@ pub fn SpeciesConfig() -> impl IntoView {
                             format!("Set {key} in the bridge environment and restart the bridge.")
                         }
                     }}</p>
-                    <button type="button" disabled=locked on:click=move |_| {
+                    </Show>
+                    <button type="button" disabled=move || locked() || (local_selected() && !local_available()) on:click=move |_| {
                         let provider = provider.get_untracked();
-                        let model = model.get_untracked();
                         let Some(base) = ctx.document.get_untracked() else { return; };
+                        let replace = base["review_decisions"].as_array().is_some_and(|rows| !rows.is_empty());
+                        let replacement = "A successful run replaces the previous species results and discards their review decisions.";
+                        let confirm = |prompt: &str| web_sys::window().is_some_and(|window| {
+                            window.confirm_with_message(prompt).unwrap_or(false)
+                        });
+                        if provider == "local" {
+                            let directory = model_dir.get_untracked();
+                            if directory.trim().is_empty() {
+                                ctx.log.write(Severity::Warning, "Enter the local model directory before running species annotation.");
+                                return;
+                            }
+                            if !replace || confirm(replacement) {
+                                submit(ctx, base, "/api/species", json!({
+                                    "provider": "local", "model_dir": directory.trim(), "replace_review": replace,
+                                }), "Could not start species annotation");
+                            }
+                            return;
+                        }
+                        let model = model.get_untracked();
                         let name = match provider.as_str() {
                             "openai" => "OpenAI",
                             "openrouter" => "OpenRouter",
@@ -115,12 +153,12 @@ pub fn SpeciesConfig() -> impl IntoView {
                             ctx.log.write(Severity::Warning, "Enter the provider's model name before running species annotation.");
                             return;
                         }
-                        let replace = base["review_decisions"].as_array().is_some_and(|rows| !rows.is_empty());
                         let mut prompt = format!("Send model-derived information to {name} for species annotation? Provider charges may apply.");
                         if replace {
-                            prompt.push_str("\n\nA successful run replaces the previous species results and discards their review decisions.");
+                            prompt.push_str("\n\n");
+                            prompt.push_str(replacement);
                         }
-                        if web_sys::window().is_some_and(|window| window.confirm_with_message(&prompt).unwrap_or(false)) {
+                        if confirm(&prompt) {
                             submit(ctx, base, "/api/species", json!({
                                 "provider": provider, "model": model.trim(), "external_confirmed": true,
                                 "replace_review": replace,

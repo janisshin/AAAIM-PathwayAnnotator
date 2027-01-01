@@ -35,7 +35,7 @@ from companion.contract import (  # noqa: E402
 )
 from companion.model_import import MAX_MODEL_BYTES, ModelImportError, project_sbml  # noqa: E402
 from companion.species_run import (  # noqa: E402
-    ACTIVE, FAILURES, SpeciesRun, Worker, credential_status, launch_worker,
+    ACTIVE, FAILURES, SpeciesRun, Worker, credential_status, launch_worker, local_provider_available,
     translate_results, validate_configuration,
 )
 
@@ -115,6 +115,7 @@ class ReviewSession:
             }
         else:
             payload["session"]["credentials"] = credential_status()
+            payload["session"]["native_local_available"] = local_provider_available()
         if self.species_run is not None:
             payload["session"]["species_run"] = self.species_run.payload()
         return payload
@@ -174,7 +175,8 @@ class ReviewSession:
                 raise ContractError("Confirm replacing the previous species results and review decisions.")
             configuration = validate_configuration(request)
             worker = launch_worker(self.source_bytes, configuration)
-            run = SpeciesRun(self.session_id, self.document["model_revision"], configuration)
+            public_configuration = {key: configuration[key] for key in ("provider", "model") if key in configuration}
+            run = SpeciesRun(self.session_id, self.document["model_revision"], public_configuration)
             run.event("INFO", "Species annotation worker started.")
             thread = Thread(target=self._observe_species, args=(run, worker, self.document), daemon=True)
             try:
@@ -196,13 +198,16 @@ class ReviewSession:
                 raise SessionConflict(invalidated=False)
             if run.state == "running":
                 run.state = "cancelling"
-                run.event("WARNING", "Cancellation requested. Provider requests or costs already incurred may remain.")
+                if run.configuration["provider"] == "local":
+                    run.event("WARNING", "Cancellation requested for local species annotation.")
+                else:
+                    run.event("WARNING", "Cancellation requested. Provider requests or costs already incurred may remain.")
                 run.cancel.set()
                 self.snapshot += 1
             return self._snapshot_payload()
 
     def _observe_species(self, run: SpeciesRun, worker: Worker, source_document: dict) -> None:
-        failure = "execution"
+        failure = "local_runtime" if run.configuration["provider"] == "local" else "execution"
         translated = None
         reported_started = False
         try:

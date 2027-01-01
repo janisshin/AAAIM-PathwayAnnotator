@@ -34,7 +34,7 @@ def result(session):
 
 
 @pytest.mark.parametrize(("changes", "env", "message"), [
-    ({"provider": "local"}, True, "Select OpenAI or OpenRouter"),
+    ({"provider": "ollama"}, True, "Select OpenAI, OpenRouter or Local model"),
     ({"model": "meta-llama/test"}, True, "gpt-"),
     ({"external_confirmed": False}, True, "Confirm sending"),
     ({}, False, "OPENAI_API_KEY"),
@@ -123,5 +123,100 @@ def test_cancel_blocks_overlap_and_late_work_cannot_replace_a_retry(species_work
         assert session.contract_payload()["session"]["species_run"]["state"] == "running"
         (species_workers[-1].directory / "release").touch()
         assert result(session)["run_id"] == retry["id"]
+    finally:
+        session.shutdown_species()
+
+
+@pytest.mark.parametrize("field", [
+    "model", "external_confirmed", "device", "quantization", "max_new_tokens",
+    "max_total_tokens", "prefill_chunk_size",
+])
+def test_local_configuration_rejects_hosted_fields_and_runtime_overrides(local_model_directory, field):
+    path = local_model_directory()
+    with pytest.raises(ContractError, match="accept only a model directory"):
+        validate_configuration({"provider": "local", "model_dir": str(path), field: "override"})
+
+
+def start_local(session, path, *, replace_review=False):
+    base = session.contract_payload()["session"]
+    return session.start_species(
+        {"provider": "local", "model_dir": str(path), "replace_review": replace_review},
+        session_id=base["id"], snapshot=str(base["snapshot"]),
+    )
+
+
+def test_production_pin_reports_local_unavailable_and_rejects_run(species_workers, local_model_directory):
+    session, imported = opened_session()
+    assert imported["session"]["native_local_available"] is False
+    with pytest.raises(ContractError, match="unavailable with the production AAAIM revision"):
+        start_local(session, local_model_directory())
+    assert not species_workers
+    assert session.contract_payload() == imported
+
+
+def test_local_configuration_accepts_absolute_directory_with_spaces_without_keys(monkeypatch, local_model_directory):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    path = local_model_directory()
+    assert validate_configuration({"provider": "local", "model_dir": str(path)}) == {
+        "provider": "local", "model_dir": str(path.resolve()),
+    }
+    for bad in ("relative directory", str(path / "missing"), str(path / "config.json")):
+        with pytest.raises(ContractError, match="path|directory"):
+            validate_configuration({"provider": "local", "model_dir": bad})
+    with pytest.raises(ContractError, match="Hosted providers require a model name"):
+        validate_configuration({"provider": "openai", "model": "gpt-test", "model_dir": str(path)})
+
+
+def test_local_worker_constructs_native_interface_and_retains_prior_results_on_failure_and_cancel(
+    monkeypatch, local_species_workers, local_model_directory,
+):
+    session, imported = opened_session()
+    assert imported["session"]["native_local_available"] is True
+    success = local_model_directory()
+    failure = local_model_directory("fail")
+    waiting = local_model_directory("wait")
+    # The child asserts that both dummy keys and the configured hosted URL are stripped.
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-only-noncredential")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://example.invalid")
+    try:
+        running = start_local(session, success)
+        complete = result(session)
+        run_id = complete["run_id"]
+        assert complete["session"]["species_run"]["state"] == "completed"
+        assert running["session"]["species_run"]["configuration"] == {"provider": "local"}
+        assert complete["configuration"]["provider"] == "local"
+        assert "model_dir" not in complete["configuration"]
+        assert success.name not in json.dumps(complete)
+        assert session.source_bytes == MODEL.read_bytes()
+
+        species = find_element(complete, sid="S_OUT", element_kind="species")
+        review = {
+            "element": species["identity"], "model_revision": complete["model_revision"], "run_id": run_id,
+            "proposal_id": species["engine_result"]["recommendations"][0]["proposal_id"],
+            "decision_id": "local-review", "state": "accepted", "origin": "user_review",
+        }
+        session.apply_review(review, session_id=imported["session"]["id"])
+        with pytest.raises(ContractError, match="Confirm replacing"):
+            start_local(session, failure)
+        monkeypatch.delenv("OPENAI_API_KEY")
+        monkeypatch.delenv("OPENROUTER_API_KEY")
+        start_local(session, failure, replace_review=True)
+        failed = result(session)
+        assert failed["session"]["species_run"]["state"] == "failed"
+        assert "CUDA/NF4" in failed["session"]["species_run"]["events"][-1]["message"]
+        assert failure.name not in json.dumps(failed)
+        assert "PROVIDER_SENSITIVE_SENTINEL" not in json.dumps(failed)
+        assert failed["run_id"] == run_id and failed["review_decisions"][0]["decision_id"] == "local-review"
+
+        started = start_local(session, waiting, replace_review=True)["session"]["species_run"]
+        cancelling = session.cancel_species(started["id"], session_id=started["session_id"])
+        assert cancelling["session"]["species_run"]["events"][-1]["message"] == (
+            "Cancellation requested for local species annotation."
+        )
+        cancelled = result(session)
+        assert cancelled["session"]["species_run"]["state"] == "cancelled"
+        assert cancelled["run_id"] == run_id and cancelled["review_decisions"] == failed["review_decisions"]
+        assert len(local_species_workers) == 3
     finally:
         session.shutdown_species()

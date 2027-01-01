@@ -18,6 +18,8 @@ from .adapter import translate_saved_outputs
 from .contract import ContractError, dumps
 
 AAAIM_PIN = "fdbd0ab5d23809bb59b7e0cb4b0e77323a4eec2f"
+LOCAL_INTERFACE_PIN = "3bc213370930a79f75b237bdc9f68c3dc92fb558"
+LOCAL_UNAVAILABLE = "Native local inference is unavailable with the production AAAIM revision."
 PROVIDERS = {"openai": "OPENAI_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
 ACTIVE = {"running", "cancelling"}
 FAILURES = {
@@ -25,6 +27,8 @@ FAILURES = {
     "resources": "AAAIM reference resources are missing. Check the pinned checkout's data directory.",
     "provider": "AAAIM did not return a complete species result. Check provider credentials, model access and connectivity.",
     "execution": "AAAIM stopped during species annotation. Check the pinned dependency and provider configuration.",
+    "local_dependency": "AAAIM native local inference could not be imported. Check the approved AAAIM revision and Python environment.",
+    "local_runtime": "Local species annotation failed. Check the model files and AAAIM's CUDA/NF4 runtime requirements.",
     "output": "AAAIM species output could not be loaded. The previous results were retained.",
 }
 
@@ -33,10 +37,37 @@ def credential_status() -> dict[str, bool]:
     return {provider: bool(os.getenv(key, "").strip()) for provider, key in PROVIDERS.items()}
 
 
+def local_provider_available() -> bool:
+    return AAAIM_PIN == LOCAL_INTERFACE_PIN
+
+
 def validate_configuration(request: dict) -> dict[str, str]:
     provider, model = request.get("provider"), request.get("model")
+    if provider == "local":
+        if request.keys() - {"provider", "model_dir", "replace_review"}:
+            raise ContractError("Local requests accept only a model directory and review-replacement confirmation.")
+        value = request.get("model_dir")
+        if not isinstance(value, str) or not value.strip():
+            raise ContractError("Enter the absolute path to the local model directory.")
+        try:
+            directory = Path(value)
+            if directory.drive.startswith(("\\\\", "//")) or not directory.is_absolute():
+                raise ContractError("Enter an absolute local filesystem path to the model directory.")
+            directory = directory.resolve(strict=True)
+            if directory.drive.startswith(("\\\\", "//")):
+                raise ContractError("Choose a local model directory, such as one on a local drive.")
+            if not directory.is_dir() or not (directory / "config.json").is_file():
+                raise ContractError("Choose an existing model directory containing config.json.")
+        except (OSError, RuntimeError, ValueError) as exc:
+            if isinstance(exc, ContractError):
+                raise
+            raise ContractError("The local model directory could not be opened. Check the path and read access.") from exc
+        return {"provider": "local", "model_dir": str(directory)}
+
     if not isinstance(provider, str) or provider not in PROVIDERS:
-        raise ContractError("Select OpenAI or OpenRouter.")
+        raise ContractError("Select OpenAI, OpenRouter or Local model.")
+    if "model_dir" in request:
+        raise ContractError("Hosted providers require a model name. Model directories are for Local model.")
     if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9./:_-]{0,127}", model):
         raise ContractError("Enter a supported provider model name.")
     prefixes = ("gpt-",) if provider == "openai" else ("openrouter/", "meta-llama/")
@@ -94,24 +125,33 @@ class Worker:
 
 
 def launch_worker(source: bytes, configuration: dict[str, str]) -> Worker:
+    provider = configuration["provider"]
+    local = provider == "local"
+    if local and not local_provider_available():
+        raise ContractError(LOCAL_UNAVAILABLE)
     checkout = checkout_path()
     scratch = TemporaryDirectory(prefix="aaaim-species-")
     work = Path(scratch.name)
     try:
         (work / "model.xml").write_bytes(source)
-        provider = configuration["provider"]
         env = os.environ.copy()
         for name in PROVIDERS.values():
-            if name != PROVIDERS[provider]:
+            if name != PROVIDERS.get(provider):
                 env.pop(name, None)
-        # Use the endpoint named in the confirmation, even if the host overrides it.
-        env["OPENAI_BASE_URL"] = "https://api.openai.com/v1"
+        if local:
+            env.pop("OPENAI_BASE_URL", None)
+            env["HF_HUB_DISABLE_TELEMETRY"] = "1"
+            model_args = [configuration["model_dir"], "local"]
+        else:
+            # Use the endpoint named in the confirmation, even if the host overrides it.
+            env["OPENAI_BASE_URL"] = "https://api.openai.com/v1"
+            model_args = [configuration["model"]]
         env["PYTHON_DOTENV_DISABLED"] = "1"
         env["HF_HUB_OFFLINE"] = "1"
         env["TRANSFORMERS_OFFLINE"] = "1"
         process = subprocess.Popen(
             [sys.executable, "-I", "-B", str(Path(__file__).with_name("species_worker.py")),
-             str(checkout), configuration["model"]],
+             str(checkout), *model_args],
             cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )

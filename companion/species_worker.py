@@ -18,12 +18,25 @@ class AcquisitionFailures(logging.Handler):
             self.failed = True
 
 
-def run(checkout: str, model: str) -> str:
+def run(checkout: str, model: str, provider: str = "hosted") -> str:
     sys.path.insert(0, checkout)
+    local = provider == "local"
     try:
         from core import annotate_model
+        if local:
+            from core.local_llm import LocalLLM
     except (ImportError, OSError):
-        return "dependency"
+        return "local_dependency" if local else "dependency"
+
+    llm_model = model
+    if local:
+        try:
+            llm_model = LocalLLM(
+                model, device="cuda:0", quantization="nf4",
+                max_new_tokens=1024, max_total_tokens=8192, prefill_chunk_size=512,
+            )
+        except Exception:
+            return "local_runtime"
 
     failures = AcquisitionFailures(level=logging.ERROR)
     logging.getLogger("core.annotation_workflow").addHandler(failures)
@@ -31,17 +44,19 @@ def run(checkout: str, model: str) -> str:
     try:
         result = annotate_model(
             model_file=str(Path("model.xml").resolve()), annotate="species",
-            llm_model=model, method="direct", entity_type="auto",
+            llm_model=llm_model, method="direct", entity_type="auto",
             database=["chebi", "ncbigene", "uniprot"],
             save_to=str(Path("output").resolve()), verbose=False,
         )
     except FileNotFoundError:
         return "resources"
     except Exception:
-        return "execution"
+        return "local_runtime" if local else "execution"
 
     # The historical API also returns (empty DataFrame, error metrics) on failure.
     if isinstance(result, tuple):
+        if local:
+            return "local_runtime"
         error_metrics = result[1]
         problem = error_metrics.get("error", "") if isinstance(error_metrics, dict) else ""
         if isinstance(problem, str) and problem.startswith(("No response", "LLM query failed", "Failed to parse")):
@@ -50,7 +65,7 @@ def run(checkout: str, model: str) -> str:
     table = getattr(result, "species_recommendations_df", None)
     metrics = getattr(result, "metrics", {})
     if table is None or (isinstance(metrics, dict) and metrics.get("error")) or failures.failed:
-        return "provider"
+        return "local_runtime" if local else "provider"
     try:
         table.to_csv("species.csv", index=False)
     except (OSError, ValueError):
