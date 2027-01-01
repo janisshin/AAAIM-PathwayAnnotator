@@ -8,15 +8,17 @@ The active project scope is GUI integration. Competitive benchmarking and hybrid
 
 The bridge starts with synthetic saved AAAIM results. **Open model** loads a local SBML file into a read-only session for inspection. Engine results and review decisions from the previous model are discarded on a successful replacement.
 
-Prerequisites are Python 3.12 with python-libsbml 5.20.5, Rust with the `wasm32-unknown-unknown` target, and Trunk.
+Saved-output review can still use Python 3.12 with python-libsbml. Live species annotation, including native local inference, uses the shared historical AAAIM interpreter and a verified AAAIM checkout. Rust with the `wasm32-unknown-unknown` target and Trunk remain frontend prerequisites.
 
-```text
-py -3.12 -m pip install python-libsbml==5.20.5
+```powershell
 cd frontend
 trunk build --release
 cd ..
-py -3.12 -m companion.bridge
+$env:AAAIM_CHECKOUT = "C:\Users\janis\Documents\software_projects\janisshin\AAAIM\_worktree_native_local_llm"
+& "C:\Users\janis\Documents\software_projects\janisshin\AAAIM\aaaim\Scripts\python.exe" -m companion.bridge
 ```
+
+The AAAIM checkout must be the temporary verified fork pin `f3c98fd166759996c4831a9d5b73550f1326b512`. That pin is temporary pending upstream integration.
 
 Open `http://127.0.0.1:8765/`. Use **Open model** and select `fixtures/synthetic_phase4a_model.xml` to try import. Restart the bridge and reload the page to return to the saved-output fixture. Model import and review state are local and in memory.
 

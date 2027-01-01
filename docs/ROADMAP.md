@@ -1,8 +1,8 @@
 # AAAIM-PathwayAnnotator roadmap
 
-**Version 1.7 · 2026-12-30**
+**Version 1.7 · 2026-12-31**
 
-The Project Maintainer approved the scope in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration), architecture in [D014](DECISIONS.md#d014-gui-integration-architecture), and native local inference ownership in [D015](DECISIONS.md#d015-native-local-inference-in-aaaim). Gates 1–3, Phase 4A, Phase 4B.3 and Phase 4B.4A are closed. Phase 4B remains open. Phase 4B.4C begins with configuration and offline integration. [Project status](PROJECT_STATUS.md) · [4B.4C.1 report](reports/phase_4b_4c_1_report.md)
+The Project Maintainer approved the scope in [D013](DECISIONS.md#d013-aaaim-annotation-backbone-and-pathwayannotator-gui-integration), architecture in [D014](DECISIONS.md#d014-gui-integration-architecture), and native local inference ownership in [D015](DECISIONS.md#d015-native-local-inference-in-aaaim). Gates 1–3, Phase 4A, Phase 4B.3, Phase 4B.4A, Phase 4B.4B and Phase 4B.4C.1 are closed. Phase 4B remains open pending review of the temporary fork pin and end-to-end local verification. [Project status](PROJECT_STATUS.md) · [4B.4C.2/4B.5 report](reports/phase_4b_4c_2_4b_5_report.md)
 
 ## 1. Purpose and scope
 
@@ -73,9 +73,9 @@ Approved implementation sequence:
 - **Phase 4B — Live species annotation.** Open. Isolated offline pin interoperability is accepted for continued Phase 4B work. [Report](reports/phase_4b_report.md)
   - **4B.3 — Annotation provenance.** Closed after independent source review and maintainer approval. [Closure](reports/phase_4b_3_report.md#phase-4b3-closure)
   - **4B.4A — Local LLM inference investigation.** Closed. [Closure](reports/phase_4b_4a_local_inference_investigation.md#phase-4b4a-closure)
-  - **4B.4B — Native AAAIM local inference and real-model verification.** Proceeds independently in AAAIM.
-  - **4B.4C — Companion integration.** Begun with **4B.4C.1**, configuration and offline tests against the published native interface. Production repinning and real-model integration remain pending. [Report](reports/phase_4b_4c_1_report.md)
-  - **4B.5 — End-to-end local inference verification.** Not started.
+  - **4B.4B — Native AAAIM local inference and real-model verification.** Closed after maintainer approval of the verified fork revision. [AAAIM report](https://github.com/janisshin/AAAIM/blob/f3c98fd166759996c4831a9d5b73550f1326b512/docs/phase_4b_4b_real_model_verification.md)
+  - **4B.4C — Companion integration.** **4B.4C.1** is closed. **4B.4C.2** temporarily pins the verified fork revision and enables native local execution. [4B.4C.1 report](reports/phase_4b_4c_1_report.md) · [4B.4C.2/4B.5 report](reports/phase_4b_4c_2_4b_5_report.md)
+  - **4B.5 — End-to-end local inference verification.** Submitted with 4B.4C.2 for independent review and maintainer GUI acceptance. [Report](reports/phase_4b_4c_2_4b_5_report.md)
   - **Gate 4B — Maintainer approval and closure.** Pending.
   - Upstream identifiers.org URI compatibility remains separately managed in the original AAAIM repository.
 - **Phase 4C — Working-model annotation application, manual editing, and undo/redo.**

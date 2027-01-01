@@ -56,6 +56,10 @@ The architecture is approved. Runtime feasibility remains subject to implementat
 
 **Approved by the Project Maintainer.** Original AAAIM owns native local LLM provider support. PathwayAnnotator will consume AAAIM’s native inference interface through the existing companion integration. This supersedes the companion-side provider workaround considered in Phase 4B.4A. Approval establishes architectural ownership. Implementation remains a separate phase. [Targeted investigation](reports/phase_4b_4a_local_inference_investigation.md#targeted-metabollm-findings)
 
+## D016 Temporary AAAIM fork pin for native local inference
+
+**Approved by the Project Maintainer.** Phase 4B.4B and Phase 4B.4C.1 are closed. Until upstream integration, PathwayAnnotator may pin AAAIM to the verified fork revision `f3c98fd166759996c4831a9d5b73550f1326b512` on `janisshin/AAAIM` `feature/native-local-llm-provider` and reuse the historical CUDA `aaaim` interpreter. This pin is temporary and must be revisited after upstream integration. It does not close Gate 4B or authorize Phase 4C. [4B.4C.2/4B.5 report](reports/phase_4b_4c_2_4b_5_report.md)
+
 ## Open decisions
 
 Exact workspace paths, standalone-compatible packaging, licensing, attribution and redistribution remain open. The Project Maintainer reported PathwayAnnotator adaptation permission. Official upstream endorsement remains unverified. Runtime GUI compatibility, frontend extraction and SBML round-trip fidelity remain unverified. [Licensing inventory](audits/pathwayannotator_licensing_inventory.md) · [D014](#d014-gui-integration-architecture)

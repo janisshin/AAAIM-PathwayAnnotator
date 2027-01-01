@@ -109,6 +109,7 @@ def translate_saved_outputs(
     _reject_unknown_sids("reaction", reaction_groups, reaction_by_sid)
     _reject_unknown_sids("reaction evidence", evidence_by_sid, reaction_by_sid)
 
+    live_species = (provenance or {}).get("source") == "live_species"
     for sid, snapshot in species_by_sid.items():
         elements.append(
             _translate_species(
@@ -116,6 +117,7 @@ def translate_saved_outputs(
                 model_revision,
                 snapshot,
                 species_groups.get(sid, []),
+                live_ranking=live_species,
             )
         )
 
@@ -132,7 +134,7 @@ def translate_saved_outputs(
 
     document_provenance = dict(provenance or {})
     document_provenance.setdefault("adapter", "saved_output")
-    document_provenance.setdefault("source_pin_aaaim", "fdbd0ab5d23809bb59b7e0cb4b0e77323a4eec2f")
+    document_provenance.setdefault("source_pin_aaaim", "f3c98fd166759996c4831a9d5b73550f1326b512")
     if model_snapshot.get("synthetic"):
         document_provenance["synthetic_fixture"] = True
 
@@ -153,6 +155,8 @@ def _translate_species(
     model_revision: str,
     snapshot: Mapping[str, Any],
     rows: Sequence[Mapping[str, Any]],
+    *,
+    live_ranking: bool = False,
 ) -> dict[str, Any]:
     sid = str(snapshot["sid"])
     element = _base_element(
@@ -233,14 +237,17 @@ def _translate_species(
                 identity_groups[group_key] = group
             group["annotations"].append(_species_candidate_annotation(row))
 
+    ranking_provenance = _live_ranking_provenance(identity_groups.values()) if live_ranking else None
+    retrieval_only = ranking_provenance == "retrieval"
     for group in identity_groups.values():
         rank = group.get("identity_rank")
         unresolved = group.get("identity_status") == "unresolved"
-        selected = rank == 1 and not unresolved
+        selected = rank == 1 and not unresolved and not retrieval_only
         if selected:
             recommendations.append(group)
         else:
             alternatives.append(group)
+    alternatives.sort(key=lambda group: (group.get("identity_rank") is None, group.get("identity_rank") or 0))
 
     element["existing_annotations"] = _dedupe_annotations(existing)
     engine: dict[str, Any] = {
@@ -254,6 +261,14 @@ def _translate_species(
         "recommendations": recommendations,
         "alternatives": alternatives,
     }
+    if ranking_provenance:
+        engine["ranking_provenance"] = ranking_provenance
+    if retrieval_only and alternatives:
+        engine["source_limitation"] = (
+            "AAAIM returned retrieval-ranked species candidates. The species table "
+            "does not record whether LLM ranking ran, so rank 1 is not treated as "
+            "an LLM-endorsed recommendation."
+        )
     if source_statuses:
         engine["source_statuses"] = list(dict.fromkeys(source_statuses))
     if identity_statuses:
@@ -396,6 +411,26 @@ def _translate_reaction(
         )
     element["engine_result"] = engine
     return element
+
+
+def _live_ranking_provenance(groups) -> str | None:
+    """Classify live species ranking from AAAIM identity and retrieval ranks.
+
+    AAAIM rewrites ``identity_rank`` after LLM ranking and keeps the original
+    retrieval order in ``retrieval_identity_rank``. Matching ranks do not prove
+    that ranking ran, because the default species workflow skips ranking when
+    ``top_k <= n_return``. Differing ranks show that the returned order is no
+    longer the retrieval order.
+    """
+    comparable = [
+        group for group in groups
+        if group.get("identity_rank") is not None and group.get("retrieval_identity_rank") is not None
+    ]
+    if not comparable:
+        return None
+    if any(group["identity_rank"] != group["retrieval_identity_rank"] for group in comparable):
+        return "reordered"
+    return "retrieval"
 
 
 def _species_identity_group(row: Mapping[str, Any]) -> dict[str, Any]:

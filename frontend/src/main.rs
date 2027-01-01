@@ -890,6 +890,9 @@ fn result_candidates(doc: &Value, item: &Value, ctx: Ctx) -> AnyView {
                 {abstained.then(|| view! {
                     <p class="muted">"These candidates were retrieved but not endorsed by AAAIM."</p>
                 })}
+                {(!abstained && item["engine_result"]["ranking_provenance"].as_str() == Some("retrieval")).then(|| view! {
+                    <p class="muted">"These candidates keep AAAIM retrieval order. Rank 1 is not treated as an LLM-endorsed recommendation."</p>
+                })}
                 {alternatives.into_iter().map(|(index, displayed)| {
                     candidate_card(doc, item, displayed, index, ctx)
                 }).collect_view()}

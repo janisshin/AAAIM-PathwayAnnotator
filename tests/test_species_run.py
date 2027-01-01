@@ -145,11 +145,9 @@ def start_local(session, path, *, replace_review=False):
     )
 
 
-def test_production_pin_reports_local_unavailable_and_rejects_run(species_workers, local_model_directory):
+def test_verified_pin_enables_native_local_provider(species_workers):
     session, imported = opened_session()
-    assert imported["session"]["native_local_available"] is False
-    with pytest.raises(ContractError, match="unavailable with the production AAAIM revision"):
-        start_local(session, local_model_directory())
+    assert imported["session"]["native_local_available"] is True
     assert not species_workers
     assert session.contract_payload() == imported
 

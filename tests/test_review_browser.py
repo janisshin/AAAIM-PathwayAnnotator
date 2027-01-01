@@ -713,7 +713,7 @@ def test_annotation_results_groups_follow_engine_provenance(bridge_url):
     asyncio.run(check())
 
 
-def test_local_provider_controls_are_available_for_configuration_but_blocked_at_production_pin(bridge_url):
+def test_local_provider_controls_are_available_at_the_verified_pin(bridge_url):
     fixture = Path(__file__).resolve().parents[1] / "fixtures" / "synthetic_phase4a_model.xml"
 
     async def check():
@@ -733,10 +733,8 @@ def test_local_provider_controls_are_available_for_configuration_but_blocked_at_
                 await playwright.expect(panel).to_contain_text("Compute device: CUDA (GPU 0)")
                 await playwright.expect(panel).to_contain_text("Quantization: 4-bit NF4")
                 await playwright.expect(panel).to_contain_text("Inference runs locally without an external LLM provider or API credentials.")
-                await playwright.expect(panel.get_by_role("status")).to_contain_text(
-                    "Native local inference is unavailable with the production AAAIM revision."
-                )
-                await playwright.expect(panel.get_by_role("button", name="Run species annotation")).to_be_disabled()
+                await playwright.expect(panel.get_by_role("status")).to_have_count(0)
+                await playwright.expect(panel.get_by_role("button", name="Run species annotation")).to_be_enabled()
                 await provider.select_option("openrouter")
                 await playwright.expect(panel.get_by_role("textbox", name="Model", exact=True)).to_be_visible()
                 await playwright.expect(panel.get_by_label("Local model directory")).to_have_count(0)

@@ -91,7 +91,7 @@ pub fn SpeciesConfig() -> impl IntoView {
                         <p class="muted">"Compute device: CUDA (GPU 0)"<br/>"Quantization: 4-bit NF4"</p>
                         <p class="muted">"Inference runs locally without an external LLM provider or API credentials."</p>
                         <Show when=move || !local_available()>
-                            <p role="status">"Native local inference is unavailable with the production AAAIM revision."</p>
+                            <p role="status">"Native local inference is unavailable with the current AAAIM revision."</p>
                         </Show>
                     </Show>
                     <Show when=move || !local_selected()>

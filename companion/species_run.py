@@ -17,9 +17,9 @@ from uuid import uuid4
 from .adapter import translate_saved_outputs
 from .contract import ContractError, dumps
 
-AAAIM_PIN = "fdbd0ab5d23809bb59b7e0cb4b0e77323a4eec2f"
-LOCAL_INTERFACE_PIN = "3bc213370930a79f75b237bdc9f68c3dc92fb558"
-LOCAL_UNAVAILABLE = "Native local inference is unavailable with the production AAAIM revision."
+AAAIM_PIN = "f3c98fd166759996c4831a9d5b73550f1326b512"
+LOCAL_INTERFACE_PIN = "f3c98fd166759996c4831a9d5b73550f1326b512"
+LOCAL_UNAVAILABLE = "Native local inference is unavailable with the current AAAIM revision."
 PROVIDERS = {"openai": "OPENAI_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
 ACTIVE = {"running", "cancelling"}
 FAILURES = {

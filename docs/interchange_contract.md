@@ -85,7 +85,7 @@ Restoring a rejected suggestion records a later `unreviewed` decision for the sa
 
 ## Source-output mapping
 
-Pinned AAAIM revision: `fdbd0ab5d23809bb59b7e0cb4b0e77323a4eec2f`.
+Pinned AAAIM revision: temporary fork pin `f3c98fd166759996c4831a9d5b73550f1326b512`. The previous production pin remains `fdbd0ab5d23809bb59b7e0cb4b0e77323a4eec2f` pending upstream integration.
 
 Species saved rows / `species_recommendations_df` columns used when present: `id`, `type`, `display_name`, `component_id`, `component_name`, `component_type`, `annotation`, `annotation_label`, `identity`, `identity_rank`, `retrieval_identity_rank`, `candidate_rank`, `tax_id`, `match_score`, `status`, `update_annotation`, `qualifier`, `comment`, `identity_status`, `identity_reason`, `qualifier_status`. Rows with `id=Reason:` are ignored. `status` values `original only` and `original and predicted` contribute existing annotations. `update_annotation` is retained as a source suggestion, not GUI approval.
 
@@ -97,6 +97,7 @@ Grounded reaction CSV columns used when present: `id`, `display_name`, `annotati
 - Species outputs do not expose the grounded reaction failure taxonomy. Empty species rows remain `no_candidate`.
 - Empty species rows may contain placeholder `match_score=0.0`; that placeholder is not treated as a candidate score.
 - Not every qualifier or component combination has been exercised beyond the synthetic fixtures.
+- Live species translation does not treat retrieval rank 1 as an LLM-endorsed recommendation when `identity_rank` still matches `retrieval_identity_rank`. Matching ranks cannot prove whether AAAIM skipped LLM ranking or ranked without reordering.
 - Rule-based reaction tables, live `AnnotationResult` objects and SBML writers are outside this contract implementation.
 - Runtime GUI compatibility of saved-output review is demonstrated by the Phase 3 prototype. Live integration and SBML export fidelity remain unverified.
 - Complete assertion validation is implemented for prototype review actions. Actual SBML annotation application is not implemented.

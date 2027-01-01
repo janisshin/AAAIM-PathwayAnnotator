@@ -131,7 +131,7 @@ def test_pinned_checkout_imports_public_species_entry_point():
     assert callable(annotate_model)
     assert AnnotationResult.__name__ == "AnnotationResult"
     assert Path(annotate_model.__code__.co_filename).resolve().is_relative_to(checkout)
-    assert AAAIM_PIN == "fdbd0ab5d23809bb59b7e0cb4b0e77323a4eec2f"
+    assert AAAIM_PIN == "f3c98fd166759996c4831a9d5b73550f1326b512"
 
 
 def test_pinned_worker_translates_real_species_outcomes(offline_provider_mock, monkeypatch):
@@ -181,16 +181,13 @@ def test_pinned_worker_translates_real_species_outcomes(offline_provider_mock, m
         assert annotation_source(completed, unmatched) == "—"
 
         complex_element = find_element(completed, sid="S_CPLX", element_kind="species")
-        scopes = {
-            group["scope"]
-            for group in complex_element["engine_result"]["recommendations"]
+        complex_groups = (
+            complex_element["engine_result"]["recommendations"]
             + complex_element["engine_result"]["alternatives"]
-        }
+        )
+        scopes = {group["scope"] for group in complex_groups}
         assert scopes == {"component"}
-        component_types = {
-            group.get("component_type")
-            for group in complex_element["engine_result"]["recommendations"]
-        }
+        component_types = {group.get("component_type") for group in complex_groups}
         assert "gene" in component_types
         assert "chemical" in component_types
         assert summary_category(completed, complex_element) == "suggested"

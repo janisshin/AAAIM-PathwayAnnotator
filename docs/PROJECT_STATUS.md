@@ -4,7 +4,7 @@ The extension under development uses **AAAIM as its sole computational annotatio
 
 ## Current phase
 
-**Phase 4B.4A is closed. Phase 4B.4C has begun, and Phase 4B remains open.** Phase 4B.4C.1 covers local provider configuration and offline integration with AAAIM's native interface. The production pin remains in place, so local execution is unavailable in the production companion. Phase 4B.4B real-model verification proceeds independently. [4B.4A closure](reports/phase_4b_4a_local_inference_investigation.md#phase-4b4a-closure) · [4B.4C.1 report](reports/phase_4b_4c_1_report.md)
+**Phase 4B.4B and Phase 4B.4C.1 are closed. Phase 4B remains open.** The companion is temporarily pinned to verified AAAIM fork revision `f3c98fd166759996c4831a9d5b73550f1326b512` and can run native local species annotation through the shared `aaaim` interpreter. Phase 4B.4C.2 and 4B.5 are submitted for independent review and maintainer GUI acceptance. Gate 4B is not closed. [D016](DECISIONS.md#d016-temporary-aaaim-fork-pin-for-native-local-inference) · [4B.4C.2/4B.5 report](reports/phase_4b_4c_2_4b_5_report.md)
 
 The bridge starts in saved-output review mode. Import opens a separate, unevaluated model session. An explicit species run can add reviewable results without changing the original model. Reaction inference, annotation application and export remain deferred.
 
