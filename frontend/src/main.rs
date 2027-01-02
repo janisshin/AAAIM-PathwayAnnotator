@@ -73,6 +73,7 @@ fn App() -> impl IntoView {
         species_config: RwSignal::new(false),
     };
     provide_context(ctx);
+    provide_context(species_annotation::Configuration::new());
     ctx.log.write(Severity::Info, "Application initialized.");
 
     Effect::new(move |_| {
@@ -106,7 +107,7 @@ fn App() -> impl IntoView {
                 }}
             </span>
             <span class="actions">
-                <label class="open-model">
+                <label class="button open-model">
                     "Open model"
                     <input
                         type="file"

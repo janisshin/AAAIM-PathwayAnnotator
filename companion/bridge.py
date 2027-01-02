@@ -6,6 +6,8 @@ Serves local model sessions, review and species jobs on 127.0.0.1 only.
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 from copy import deepcopy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -44,6 +46,7 @@ FRONTEND_DIST = ROOT / "frontend" / "dist"
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 MAX_BODY = 64 * 1024
+DIRECTORY_PICKER_LOCK = Lock()
 
 STATIC_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -56,6 +59,46 @@ STATIC_TYPES = {
     ".txt": "text/plain; charset=utf-8",
     ".map": "application/json; charset=utf-8",
 }
+
+
+def choose_model_directory(initial: str) -> str | None:
+    if sys.platform != "win32":
+        raise ContractError("Browse is available on Windows. Enter the local model directory manually.")
+    if not DIRECTORY_PICKER_LOCK.acquire(blocking=False):
+        raise ContractError("Finish or cancel the open directory picker first.")
+    try:
+        # The browser's file input cannot return an absolute directory path.
+        script = """
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Windows.Forms
+$dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+$dialog.Description = 'Select the local model directory'
+$dialog.ShowNewFolderButton = $false
+$dialog.SelectedPath = $env:AAAIM_PICKER_INITIAL
+$owner = New-Object System.Windows.Forms.Form
+$owner.TopMost = $true
+try {
+    if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {
+        [Console]::Write($dialog.SelectedPath)
+    }
+} finally {
+    $dialog.Dispose()
+    $owner.Dispose()
+}
+"""
+        shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        result = subprocess.run(
+            [str(shell), "-NoProfile", "-NonInteractive", "-STA", "-Command", script],
+            env={**os.environ, "AAAIM_PICKER_INITIAL": initial},
+            capture_output=True, check=True, encoding="utf-8",
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        return result.stdout or None
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise ContractError("Could not open the Windows directory picker. Enter the directory manually.") from exc
+    finally:
+        DIRECTORY_PICKER_LOCK.release()
 
 
 def load_saved_document() -> dict[str, Any]:
@@ -162,6 +205,17 @@ class ReviewSession:
         with self._review_lock:
             self._require_session(session_id)
             return {"unchanged": True} if snapshot == str(self.snapshot) else self._snapshot_payload()
+
+    def browse_model_directory(self, initial: str, *, session_id: str) -> str | None:
+        with self._review_lock:
+            self._require_session(session_id)
+            self._require_idle()
+            if self.source_bytes is None:
+                raise ContractError("Open an SBML model before choosing a local model directory.")
+        directory = choose_model_directory(initial)
+        with self._review_lock:
+            self._require_session(session_id)
+        return directory
 
     def start_species(self, request: dict, *, session_id: str, snapshot: str) -> dict:
         with self._review_lock:
@@ -328,7 +382,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._send_json(403, {"error": "Requests must originate from this local bridge."})
             return
         parsed = urlparse(self.path)
-        if parsed.path not in ("/api/review", "/api/model", "/api/species", "/api/species/cancel"):
+        if parsed.path not in ("/api/review", "/api/model", "/api/model-directory", "/api/species", "/api/species/cancel"):
             self._send_json(404, {"error": "unknown endpoint"})
             return
         importing = parsed.path == "/api/model"
@@ -361,7 +415,12 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 decision = json.loads(raw.decode("utf-8"))
                 if not isinstance(decision, dict):
                     raise ContractError("The request must contain a JSON object.")
-                if parsed.path == "/api/species":
+                if parsed.path == "/api/model-directory":
+                    initial = decision.get("initial")
+                    if not isinstance(initial, str):
+                        raise ContractError("Expected the current local model directory.")
+                    payload = {"directory": SESSION.browse_model_directory(initial, session_id=session_id)}
+                elif parsed.path == "/api/species":
                     payload = SESSION.start_species(
                         decision, session_id=session_id, snapshot=self.headers.get("X-Model-Snapshot", ""),
                     )
@@ -378,7 +437,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
         except ContractError as exc:
             details = (
                 {"species_reason": str(exc)} if parsed.path.startswith("/api/species")
-                else {"import_reason": str(exc)} if importing else {}
+                else {"import_reason": str(exc)} if importing or parsed.path == "/api/model-directory" else {}
             )
             self._send_json(400, {"error": str(exc), **details})
             return

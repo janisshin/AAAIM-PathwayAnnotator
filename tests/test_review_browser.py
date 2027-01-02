@@ -484,12 +484,18 @@ def test_live_species_toolbar_cancellation_retry_and_review(bridge_url, species_
                 await upload.set_input_files(fixture)
                 status = page.get_by_role("region", name="Species annotation status")
                 await playwright.expect(status).to_contain_text("Not run")
+                run = status.get_by_role("button", name="Annotate!")
+                await playwright.expect(run).to_be_visible()
+                await playwright.expect(run).to_be_disabled()
+                await playwright.expect(status).to_contain_text("Choose an LLM provider")
                 assert not species_workers
                 await page.get_by_role("button", name="Species annotation", exact=True).click()
                 await page.get_by_label("LLM provider").select_option("openai")
+                await playwright.expect(run).to_be_disabled()
+                await playwright.expect(status).to_contain_text("Enter the provider")
                 await playwright.expect(page.locator(".species-config-panel")).to_contain_text("OPENAI_API_KEY is available")
                 await page.get_by_role("textbox", name="Model", exact=True).fill("gpt-test-wait")
-                run = page.get_by_role("button", name="Run species annotation")
+                await playwright.expect(run).to_be_enabled()
                 log = page.locator(".session-log-entry")
                 dialogs = []
 
@@ -713,8 +719,18 @@ def test_annotation_results_groups_follow_engine_provenance(bridge_url):
     asyncio.run(check())
 
 
-def test_local_provider_controls_are_available_at_the_verified_pin(bridge_url):
+def test_local_provider_controls_and_directory_picker(bridge_url, monkeypatch, local_model_directory):
     fixture = Path(__file__).resolve().parents[1] / "fixtures" / "synthetic_phase4a_model.xml"
+    directory = str(local_model_directory())
+    selections = iter((None, directory))
+    initial_paths = []
+
+    def choose(initial):
+        initial_paths.append(initial)
+        return next(selections)
+
+    monkeypatch.setattr(bridge, "choose_model_directory", choose)
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
 
     async def check():
         async with playwright.async_playwright() as api:
@@ -727,19 +743,41 @@ def test_local_provider_controls_are_available_at_the_verified_pin(bridge_url):
                 provider = page.get_by_label("LLM provider")
                 await provider.select_option("local")
                 panel = page.get_by_role("region", name="Species annotation configuration")
-                await playwright.expect(panel.get_by_label("Local model directory")).to_be_editable()
+                status = page.get_by_role("region", name="Species annotation status")
+                run = status.get_by_role("button", name="Annotate!")
+                path = panel.get_by_label("Local model directory")
+                browse = panel.get_by_role("button", name="Browse")
+                await playwright.expect(path).to_be_editable()
+                assert (await path.input_value()).endswith(
+                    r"models--Qwen--Qwen3-4B-Instruct-2507\snapshots\cdbee75f17c01a7cc42f958dc650907174af0554"
+                )
+                await playwright.expect(run).to_be_enabled()
+                await playwright.expect(panel.get_by_role("button", name="Annotate!")).to_have_count(0)
+                await path.fill("")
+                await playwright.expect(run).to_be_disabled()
+                await playwright.expect(status).to_contain_text("Choose or enter the local model directory")
+                manual_path = r"C:\Models\Manual path"
+                await path.fill(manual_path)
+                async with page.expect_response("**/api/model-directory"):
+                    await browse.click()
+                await playwright.expect(browse).to_be_enabled()
+                await playwright.expect(path).to_have_value(manual_path)
+                await browse.click()
+                await playwright.expect(path).to_have_value(directory)
+                assert initial_paths == [manual_path, manual_path]
                 await playwright.expect(panel.get_by_role("textbox")).to_have_count(1)
                 await playwright.expect(panel.get_by_role("combobox")).to_have_count(1)
                 await playwright.expect(panel).to_contain_text("Compute device: CUDA (GPU 0)")
                 await playwright.expect(panel).to_contain_text("Quantization: 4-bit NF4")
                 await playwright.expect(panel).to_contain_text("Inference runs locally without an external LLM provider or API credentials.")
                 await playwright.expect(panel.get_by_role("status")).to_have_count(0)
-                await playwright.expect(panel.get_by_role("button", name="Run species annotation")).to_be_enabled()
+                await playwright.expect(run).to_be_enabled()
+                assert (await run.bounding_box())["x"] > (await status.get_by_role("status").bounding_box())["x"]
                 await provider.select_option("openrouter")
-                await playwright.expect(panel.get_by_role("textbox", name="Model", exact=True)).to_be_visible()
+                await panel.get_by_role("textbox", name="Model", exact=True).fill("openrouter/test")
                 await playwright.expect(panel.get_by_label("Local model directory")).to_have_count(0)
-                await playwright.expect(panel).to_contain_text("OPENROUTER_API_KEY")
-                await playwright.expect(panel.get_by_role("button", name="Run species annotation")).to_be_enabled()
+                await playwright.expect(status).to_contain_text("Set OPENROUTER_API_KEY")
+                await playwright.expect(run).to_be_disabled()
             finally:
                 await browser.close()
 
@@ -769,7 +807,7 @@ def test_mocked_local_provider_skips_external_consent_and_preserves_review_repla
                 await page.get_by_role("button", name="Species annotation", exact=True).click()
                 await page.get_by_label("LLM provider").select_option("local")
                 await page.get_by_label("Local model directory").fill(str(directory))
-                run = page.get_by_role("button", name="Run species annotation")
+                run = page.get_by_role("button", name="Annotate!")
                 async with page.expect_request(lambda req: req.url.endswith("/api/species") and req.method == "POST") as request:
                     await run.click()
                 assert (await request.value).post_data_json == {

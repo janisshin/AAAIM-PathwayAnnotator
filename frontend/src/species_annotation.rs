@@ -10,6 +10,57 @@ use wasm_bindgen_futures::spawn_local;
 use super::{apply_snapshot, fetch_json, imported_model, is_current_session, log_failure, text, Ctx, RequestError};
 use super::session_log::{SessionLog, Severity};
 
+// Development-only maintainer snapshot. Remove this default before public release.
+const DEVELOPMENT_LOCAL_MODEL_DIRECTORY: &str = r"C:\Users\janis\Documents\software_projects\janisshin\AAAIM\benchmark\phase3\metabolm_grounded_comparison\_hf_cache\hub\models--Qwen--Qwen3-4B-Instruct-2507\snapshots\cdbee75f17c01a7cc42f958dc650907174af0554";
+
+#[derive(Clone, Copy)]
+pub struct Configuration {
+    provider: RwSignal<String>,
+    model: RwSignal<String>,
+    model_dir: RwSignal<String>,
+    browsing: RwSignal<bool>,
+}
+
+impl Configuration {
+    pub fn new() -> Self {
+        Self {
+            provider: RwSignal::new(String::new()),
+            model: RwSignal::new(String::new()),
+            model_dir: RwSignal::new(DEVELOPMENT_LOCAL_MODEL_DIRECTORY.to_owned()),
+            browsing: RwSignal::new(false),
+        }
+    }
+}
+
+fn controls_locked(ctx: Ctx) -> bool {
+    ctx.run_request.get() || ctx.importing.get()
+        || ctx.document.with(|doc| doc.as_ref().is_some_and(active))
+}
+
+fn local_available(document: &Value) -> bool {
+    document["session"]["native_local_available"].as_bool() == Some(true)
+}
+
+fn browse(ctx: Ctx, config: Configuration) {
+    let Some(base) = ctx.document.get_untracked() else { return; };
+    config.browsing.set(true);
+    spawn_local(async move {
+        let body = JsValue::from_str(&json!({"initial": config.model_dir.get_untracked()}).to_string());
+        let result = fetch_json("POST", "/api/model-directory", Some((&body, "application/json")), Some(&base)).await;
+        if is_current_session(ctx, &base) {
+            match result {
+                Ok(value) => {
+                    if let Some(directory) = value["directory"].as_str() {
+                        config.model_dir.set(directory.to_owned());
+                    }
+                }
+                Err(err) => log_failure(ctx.log, "Could not browse for a local model directory", err),
+            }
+        }
+        config.browsing.set(false);
+    });
+}
+
 fn run(document: &Value) -> &Value {
     &document["session"]["species_run"]
 }
@@ -59,15 +110,11 @@ pub fn SpeciesControls() -> impl IntoView {
 #[component]
 pub fn SpeciesConfig() -> impl IntoView {
     let ctx = expect_context::<Ctx>();
-    let provider = RwSignal::new(String::new());
-    let model = RwSignal::new(String::new());
-    let model_dir = RwSignal::new(String::new());
-    let locked = move || ctx.run_request.get() || ctx.importing.get()
-        || ctx.document.with(|doc| doc.as_ref().is_some_and(active));
+    let config = expect_context::<Configuration>();
+    let Configuration { provider, model, model_dir, .. } = config;
+    let locked = move || controls_locked(ctx) || config.browsing.get();
     let local_selected = move || provider.get() == "local";
-    let local_available = move || ctx.document.with(|doc| doc.as_ref().is_some_and(|doc| {
-        doc["session"]["native_local_available"].as_bool() == Some(true)
-    }));
+    let available = move || ctx.document.with(|doc| doc.as_ref().is_some_and(local_available));
     view! {
         <Show when=move || ctx.species_config.get() && ctx.document.with(|doc| doc.as_ref().is_some_and(imported_model))>
                 <section id="species-configuration" class="species-config-panel" aria-label="Species annotation configuration">
@@ -83,14 +130,17 @@ pub fn SpeciesConfig() -> impl IntoView {
                         </select>
                     </label>
                     <Show when=local_selected>
-                        <label>"Local model directory"
-                            <input type="text" autocomplete="off" spellcheck="false"
-                                prop:value=move || model_dir.get()
-                                disabled=locked on:input=move |event| model_dir.set(event_target_value(&event))/>
-                        </label>
+                        <div class="model-directory">
+                            <label>"Local model directory"
+                                <input type="text" autocomplete="off" spellcheck="false"
+                                    prop:value=move || model_dir.get()
+                                    disabled=locked on:input=move |event| model_dir.set(event_target_value(&event))/>
+                            </label>
+                            <button type="button" disabled=locked on:click=move |_| browse(ctx, config)>"Browse"</button>
+                        </div>
                         <p class="muted">"Compute device: CUDA (GPU 0)"<br/>"Quantization: 4-bit NF4"</p>
                         <p class="muted">"Inference runs locally without an external LLM provider or API credentials."</p>
-                        <Show when=move || !local_available()>
+                        <Show when=move || !available()>
                             <p role="status">"Native local inference is unavailable with the current AAAIM revision."</p>
                         </Show>
                     </Show>
@@ -119,7 +169,43 @@ pub fn SpeciesConfig() -> impl IntoView {
                         }
                     }}</p>
                     </Show>
-                    <button type="button" disabled=move || locked() || (local_selected() && !local_available()) on:click=move |_| {
+                </section>
+        </Show>
+    }
+}
+
+#[component]
+fn Annotate(invalidated: RwSignal<bool>) -> impl IntoView {
+    let ctx = expect_context::<Ctx>();
+    let Configuration { provider, model, model_dir, browsing } = expect_context::<Configuration>();
+    let prerequisite = Memo::new(move |_| {
+        if controls_locked(ctx) || invalidated.get() {
+            return None;
+        }
+        if browsing.get() {
+            return Some("Finish or cancel the directory picker.");
+        }
+        let selected = provider.get();
+        ctx.document.with(|doc| {
+            let doc = doc.as_ref()?;
+            match selected.as_str() {
+                "local" if !local_available(doc) => Some("Native local inference is unavailable with the current AAAIM revision."),
+                "local" if model_dir.with(|directory| directory.trim().is_empty()) => Some("Choose or enter the local model directory."),
+                "local" => None,
+                "" => Some("Choose an LLM provider in Species annotation settings."),
+                _ if model.with(|name| name.trim().is_empty()) => Some("Enter the provider’s model name."),
+                "openai" if doc["session"]["credentials"]["openai"] != true => Some("Set OPENAI_API_KEY and restart the bridge."),
+                "openrouter" if doc["session"]["credentials"]["openrouter"] != true => Some("Set OPENROUTER_API_KEY and restart the bridge."),
+                _ => None,
+            }
+        })
+    });
+    view! {
+        <div class="species-action">
+            <span class="muted" id="species-prerequisite">{move || prerequisite.get()}</span>
+            <button type="button" aria-describedby="species-prerequisite"
+                disabled=move || controls_locked(ctx) || invalidated.get() || prerequisite.get().is_some()
+                on:click=move |_| {
                         let provider = provider.get_untracked();
                         let Some(base) = ctx.document.get_untracked() else { return; };
                         let replace = base["review_decisions"].as_array().is_some_and(|rows| !rows.is_empty());
@@ -164,9 +250,8 @@ pub fn SpeciesConfig() -> impl IntoView {
                                 "replace_review": replace,
                             }), "Could not start species annotation");
                         }
-                    }>"Run species annotation"</button>
-                </section>
-        </Show>
+                }>"Annotate!"</button>
+        </div>
     }
 }
 
@@ -212,6 +297,7 @@ pub fn SpeciesStatus() -> impl IntoView {
 
     view! {
         <Show when=move || ctx.document.with(|doc| doc.as_ref().is_some_and(imported_model))>
+            <section class="species-status" aria-label="Species annotation status">
             {move || {
                 let Some(document) = ctx.document.get() else { return ().into_any(); };
                 let current = run(&document);
@@ -235,7 +321,6 @@ pub fn SpeciesStatus() -> impl IntoView {
                 });
                 let run_id = text(current, "id");
                 view! {
-                    <section class="species-status" aria-label="Species annotation status">
                         <p role="status"><b>"Species annotation"</b>" · "{label}</p>
                         {elapsed.map(|elapsed| view! { <span aria-label="Elapsed time">{elapsed}</span> })}
                         {running.then(|| view! { <progress aria-label="Species annotation in progress"></progress> })}
@@ -245,9 +330,10 @@ pub fn SpeciesStatus() -> impl IntoView {
                                     json!({"run_id": run_id}), "Could not cancel species annotation");
                             }>"Cancel species annotation"</button>
                         })}
-                    </section>
                 }.into_any()
             }}
+                <Annotate invalidated/>
+            </section>
         </Show>
     }
 }
