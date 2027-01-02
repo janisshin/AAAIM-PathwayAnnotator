@@ -149,6 +149,14 @@ def test_candidate_notice_accommodates_more_than_five_endorsed_components(bridge
                 alternatives = glucose["engine_result"]["alternatives"]
                 for index in range(2, 7):
                     alternatives.append(dict(alternatives[0], proposal_id=f"GLC:test:{index}", label=f"Alternative {index}"))
+                unassigned = next(element for element in document["elements"] if element["identity"]["sid"] == "UNK")
+                unassigned["engine_result"] = dict(
+                    glucose["engine_result"], status="recommendation_available", ranking_provenance="retrieval",
+                    recommendations=[], alternatives=[
+                        dict(group, proposal_id=f"UNK:test:{index}")
+                        for index, group in enumerate(alternatives[:2])
+                    ],
+                )
 
                 async def serve_extended_fixture(route):
                     await route.fulfill(json=document)
@@ -173,6 +181,11 @@ def test_candidate_notice_accommodates_more_than_five_endorsed_components(bridge
                 await playwright.expect(ranked.locator(".cand").nth(1)).to_contain_text("Alternative 2")
                 await playwright.expect(ranked.locator(".cand").last).to_contain_text("Alternative 4")
                 await playwright.expect(glucose_details).to_contain_text("More saved candidates beyond this preview: 2.")
+                unassigned_row = row(page, "UNK")
+                await unassigned_row.get_by_role("button", name="Details").click()
+                retrieved = unassigned_row.get_by_role("region", name="Ranked alternatives", exact=True)
+                await playwright.expect(retrieved.locator(".cand")).to_have_count(2)
+                await playwright.expect(retrieved).not_to_contain_text("These candidates keep AAAIM retrieval order")
             finally:
                 await browser.close()
 
@@ -471,8 +484,9 @@ def test_session_log_retains_history_copies_text_and_follows_only_at_bottom(brid
     asyncio.run(check())
 
 
-def test_live_species_toolbar_cancellation_retry_and_review(bridge_url, species_workers):
+def test_live_species_status_settings_cancellation_retry_and_review(bridge_url, monkeypatch, species_workers):
     fixture = Path(__file__).resolve().parents[1] / "fixtures" / "synthetic_phase4a_model.xml"
+    monkeypatch.setattr(bridge.species_run, "rag_prerequisite", lambda checkout: None)
 
     async def check():
         async with playwright.async_playwright() as api:
@@ -489,7 +503,27 @@ def test_live_species_toolbar_cancellation_retry_and_review(bridge_url, species_
                 await playwright.expect(run).to_be_disabled()
                 await playwright.expect(status).to_contain_text("Choose an LLM provider")
                 assert not species_workers
-                await page.get_by_role("button", name="Species annotation", exact=True).click()
+                toolbar = page.locator("header.top")
+                await playwright.expect(toolbar.get_by_role("button", name="Settings")).to_have_count(0)
+                await playwright.expect(toolbar.get_by_role("button", name="Species annotation", exact=True)).to_have_count(0)
+                settings = status.get_by_role("button", name="Settings")
+                panel = status.get_by_role("region", name="Species annotation configuration")
+                await playwright.expect(panel).to_have_count(0)
+                await settings.click()
+                await playwright.expect(settings).to_have_attribute("aria-expanded", "true")
+                await playwright.expect(panel).to_be_visible()
+                direct = panel.get_by_role("radio", name="Direct")
+                rag = panel.get_by_role("radio", name="RAG")
+                await playwright.expect(direct).to_be_checked()
+                await rag.check()
+                await playwright.expect(direct).not_to_be_checked()
+                await playwright.expect(rag).to_be_checked()
+                await direct.check()
+                await playwright.expect(rag).not_to_be_checked()
+                await settings.click()
+                await playwright.expect(panel).to_have_count(0)
+                await settings.click()
+                await playwright.expect(direct).to_be_checked()
                 await page.get_by_label("LLM provider").select_option("openai")
                 await playwright.expect(run).to_be_disabled()
                 await playwright.expect(status).to_contain_text("Enter the provider")
@@ -515,12 +549,24 @@ def test_live_species_toolbar_cancellation_retry_and_review(bridge_url, species_
                 await playwright.expect(log_toggle).to_have_attribute("aria-expanded", "false")
                 await playwright.expect(status.get_by_label("Elapsed time")).to_be_visible()
                 await playwright.expect(status.get_by_role("progressbar")).to_be_visible()
+                await playwright.expect(direct).to_be_disabled()
+                await playwright.expect(rag).to_be_disabled()
+                stages = status.get_by_role("list", name="Annotation stages")
+                await playwright.expect(stages.locator("[aria-current=step]")).to_have_text(
+                    "AAAIM species workflow (Direct) · In progress"
+                )
+                await playwright.expect(stages).to_contain_text("Initializing annotation worker · Completed")
+                await playwright.expect(stages).to_contain_text("Preparing annotation results · Pending")
+                await playwright.expect(status.get_by_role("progressbar")).not_to_have_attribute("value", re.compile(".+"))
                 await playwright.expect(upload).to_be_disabled()
                 await playwright.expect(run).to_be_disabled()
                 await page.get_by_role("tab", name="Reactions").click()
                 await playwright.expect(row(page, "R_IMPORT")).to_contain_text("Not run")
                 await status.get_by_role("button", name="Cancel species annotation").click()
                 await playwright.expect(status).to_contain_text("Cancelled")
+                await playwright.expect(stages).to_contain_text("AAAIM species workflow (Direct) · Stopped")
+                await playwright.expect(stages).to_contain_text("Preparing annotation results · Not reached")
+                await playwright.expect(rag).to_be_enabled()
                 await playwright.expect(page.get_by_role("button", name="Show log")).to_be_visible()
                 await playwright.expect(page.locator(".session-log-summary")).to_contain_text("Species annotation cancelled")
                 old = await (await page.request.get(f"{bridge_url}/api/contract")).json()
@@ -541,6 +587,7 @@ def test_live_species_toolbar_cancellation_retry_and_review(bridge_url, species_
                 await asyncio.wait_for(stale_delivered.wait(), timeout=5)
                 (species_workers[-1].directory / "release").touch()
                 await playwright.expect(status).to_contain_text("Completed")
+                await playwright.expect(stages).to_contain_text("Preparing annotation results · Completed")
                 await playwright.expect(page.get_by_role("button", name="Show log")).to_be_visible()
                 await page.get_by_role("tab", name="Molecules").click()
                 await playwright.expect(page.locator(".molecules-head")).to_contain_text("Annotation source")
@@ -560,6 +607,7 @@ def test_live_species_toolbar_cancellation_retry_and_review(bridge_url, species_
                 await page.get_by_role("button", name="Show log").click()
                 await playwright.expect(log.filter(has_text="Species annotation cancelled.")).to_have_count(1)
                 await playwright.expect(log.filter(has_text="Species annotation completed.")).to_have_count(1)
+                await playwright.expect(log.filter(has_text="Retrieval method: Direct")).to_have_count(2)
                 await playwright.expect(log.last).to_contain_text("Recommendation accepted for review.")
 
                 page.once("dialog", decline)
@@ -575,6 +623,15 @@ def test_live_species_toolbar_cancellation_retry_and_review(bridge_url, species_
                 await playwright.expect(log_toggle).to_have_attribute("aria-expanded", "false")
                 await playwright.expect(page.locator(".session-log-summary")).to_contain_text("ERROR")
                 await playwright.expect(details).to_contain_text("Accepted as a review decision")
+
+                await rag.check()
+                await page.get_by_role("textbox", name="Model", exact=True).fill("gpt-test-rag")
+                page.once("dialog", lambda dialog: dialog.accept())
+                async with page.expect_request(lambda req: req.url.endswith("/api/species") and req.method == "POST") as request:
+                    await run.click()
+                assert (await request.value).post_data_json["method"] == "rag"
+                await playwright.expect(stages).to_contain_text("AAAIM species workflow (RAG) · Completed")
+                await playwright.expect(details).not_to_contain_text("Accepted as a review decision")
             finally:
                 bridge.SESSION.shutdown_species()
                 await browser.close()
@@ -719,7 +776,7 @@ def test_annotation_results_groups_follow_engine_provenance(bridge_url):
     asyncio.run(check())
 
 
-def test_local_provider_controls_and_directory_picker(bridge_url, monkeypatch, local_model_directory):
+def test_local_provider_controls_and_directory_picker(bridge_url, monkeypatch, local_model_directory, tmp_path):
     fixture = Path(__file__).resolve().parents[1] / "fixtures" / "synthetic_phase4a_model.xml"
     directory = str(local_model_directory())
     selections = iter((None, directory))
@@ -731,6 +788,7 @@ def test_local_provider_controls_and_directory_picker(bridge_url, monkeypatch, l
 
     monkeypatch.setattr(bridge, "choose_model_directory", choose)
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.setenv("AAAIM_CHECKOUT", str(tmp_path))
 
     async def check():
         async with playwright.async_playwright() as api:
@@ -739,12 +797,22 @@ def test_local_provider_controls_and_directory_picker(bridge_url, monkeypatch, l
                 page = await browser.new_page()
                 await page.goto(bridge_url)
                 await page.get_by_label("Open model").set_input_files(fixture)
-                await page.get_by_role("button", name="Species annotation", exact=True).click()
+                await page.get_by_role("button", name="Settings").click()
                 provider = page.get_by_label("LLM provider")
                 await provider.select_option("local")
                 panel = page.get_by_role("region", name="Species annotation configuration")
                 status = page.get_by_role("region", name="Species annotation status")
                 run = status.get_by_role("button", name="Annotate!")
+                rag = panel.get_by_role("radio", name="RAG")
+                await rag.check()
+                await playwright.expect(status).to_contain_text("requires Direct with Local model")
+                await playwright.expect(run).to_be_disabled()
+                await provider.select_option("openrouter")
+                await playwright.expect(rag).to_be_checked()
+                await playwright.expect(status).to_contain_text("existing Chroma store")
+                await playwright.expect(run).to_be_disabled()
+                await provider.select_option("local")
+                await panel.get_by_role("radio", name="Direct").check()
                 path = panel.get_by_label("Local model directory")
                 browse = panel.get_by_role("button", name="Browse")
                 await playwright.expect(path).to_be_editable()
@@ -769,7 +837,7 @@ def test_local_provider_controls_and_directory_picker(bridge_url, monkeypatch, l
                 await playwright.expect(panel.get_by_role("combobox")).to_have_count(1)
                 await playwright.expect(panel).to_contain_text("Compute device: CUDA (GPU 0)")
                 await playwright.expect(panel).to_contain_text("Quantization: 4-bit NF4")
-                await playwright.expect(panel).to_contain_text("Inference runs locally without an external LLM provider or API credentials.")
+                await playwright.expect(panel).to_contain_text("The generative LLM runs on this computer.")
                 await playwright.expect(panel.get_by_role("status")).to_have_count(0)
                 await playwright.expect(run).to_be_enabled()
                 assert (await run.bounding_box())["x"] > (await status.get_by_role("status").bounding_box())["x"]
@@ -804,14 +872,14 @@ def test_mocked_local_provider_skips_external_consent_and_preserves_review_repla
                 page.on("dialog", decline)
                 await page.goto(bridge_url)
                 await page.get_by_label("Open model").set_input_files(fixture)
-                await page.get_by_role("button", name="Species annotation", exact=True).click()
+                await page.get_by_role("button", name="Settings").click()
                 await page.get_by_label("LLM provider").select_option("local")
                 await page.get_by_label("Local model directory").fill(str(directory))
                 run = page.get_by_role("button", name="Annotate!")
                 async with page.expect_request(lambda req: req.url.endswith("/api/species") and req.method == "POST") as request:
                     await run.click()
                 assert (await request.value).post_data_json == {
-                    "provider": "local", "model_dir": str(directory), "replace_review": False,
+                    "provider": "local", "model_dir": str(directory), "method": "direct", "replace_review": False,
                 }
                 status = page.get_by_role("region", name="Species annotation status")
                 await playwright.expect(status).to_contain_text("Completed")

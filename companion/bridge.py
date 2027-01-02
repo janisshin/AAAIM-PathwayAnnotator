@@ -36,8 +36,10 @@ from companion.contract import (  # noqa: E402
     record_review_decision,
 )
 from companion.model_import import MAX_MODEL_BYTES, ModelImportError, project_sbml  # noqa: E402
+from companion import species_run  # noqa: E402
 from companion.species_run import (  # noqa: E402
-    ACTIVE, FAILURES, SpeciesRun, Worker, credential_status, launch_worker, local_provider_available,
+    ACTIVE, FAILURES, LOCAL_RAG_UNAVAILABLE, METHODS, SpeciesRun, Worker,
+    credential_status, launch_worker, local_provider_available,
     translate_results, validate_configuration,
 )
 
@@ -159,6 +161,9 @@ class ReviewSession:
         else:
             payload["session"]["credentials"] = credential_status()
             payload["session"]["native_local_available"] = local_provider_available()
+            checkout = os.getenv("AAAIM_CHECKOUT")
+            payload["session"]["rag_prerequisite"] = species_run.rag_prerequisite(Path(checkout) if checkout else None)
+            payload["session"]["local_rag_prerequisite"] = LOCAL_RAG_UNAVAILABLE
         if self.species_run is not None:
             payload["session"]["species_run"] = self.species_run.payload()
         return payload
@@ -229,9 +234,10 @@ class ReviewSession:
                 raise ContractError("Confirm replacing the previous species results and review decisions.")
             configuration = validate_configuration(request)
             worker = launch_worker(self.source_bytes, configuration)
-            public_configuration = {key: configuration[key] for key in ("provider", "model") if key in configuration}
+            public_configuration = {key: configuration[key] for key in ("provider", "model", "method") if key in configuration}
             run = SpeciesRun(self.session_id, self.document["model_revision"], public_configuration)
-            run.event("INFO", "Species annotation worker started.")
+            method = METHODS[configuration["method"]]
+            run.event("INFO", f"Species annotation worker started. Retrieval method: {method}.")
             thread = Thread(target=self._observe_species, args=(run, worker, self.document), daemon=True)
             try:
                 thread.start()
@@ -265,24 +271,31 @@ class ReviewSession:
         translated = None
         reported_started = False
         try:
-            while not run.cancel.is_set():
+            while True:
+                exited = worker.process.poll() is not None
                 if not reported_started and (worker.directory / "started").is_file():
                     with self._review_lock:
-                        if self.species_run is run and run.state == "running":
+                        if self.species_run is run:
+                            run.stage = "workflow"
                             run.event("INFO", "AAAIM species workflow started.")
                             self.snapshot += 1
                     reported_started = True
+                if run.cancel.is_set() or exited:
+                    break
                 try:
                     worker.process.wait(timeout=0.2)
-                    break
                 except TimeoutExpired:
-                    continue
+                    pass
             if run.cancel.is_set():
                 worker.stop()
             elif worker.process.returncode == 0:
                 failure = "output"
                 outcome = read_json(worker.directory / "outcome.json")
                 if outcome == "completed":
+                    with self._review_lock:
+                        if self.species_run is run and run.state == "running":
+                            run.stage = "preparing_results"
+                            self.snapshot += 1
                     csv_path = worker.directory / "species.csv"
                     if csv_path.stat().st_size > 32 * 1024 * 1024:
                         raise ValueError("Output exceeds the local result limit.")

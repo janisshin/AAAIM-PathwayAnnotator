@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from companion import species_run
 from companion.bridge import ReviewSession, SessionConflict
 from companion.contract import ContractError, find_element
 from companion.species_run import validate_configuration
@@ -19,10 +20,11 @@ def opened_session():
     return session, imported
 
 
-def start(session, *, model="gpt-test-success", replace_review=False):
+def start(session, *, model="gpt-test-success", replace_review=False, **configuration):
     base = session.contract_payload()["session"]
     return session.start_species(
-        {"provider": "openai", "model": model, "external_confirmed": True, "replace_review": replace_review},
+        {"provider": "openai", "model": model, "external_confirmed": True, "replace_review": replace_review,
+         **configuration},
         session_id=base["id"], snapshot=str(base["snapshot"]),
     )["session"]["species_run"]
 
@@ -49,7 +51,7 @@ def test_provider_configuration_rejects_unsupported_or_unconfirmed_requests(monk
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-only-noncredential")
     assert validate_configuration({"provider": "openrouter", "model": "openrouter/free",
                                    "external_confirmed": True}) == {
-        "provider": "openrouter", "model": "openrouter/free",
+        "provider": "openrouter", "model": "openrouter/free", "method": "direct",
     }
 
 
@@ -60,6 +62,7 @@ def test_species_worker_translates_results_without_mutating_original_model(speci
         completed = result(session)
         assert completed["run_id"] == run["id"]
         assert completed["session"]["species_run"]["state"] == "completed"
+        assert completed["configuration"]["method"] == "direct"
         assert completed["contract_version"] == "1.2"
         assert session.source_bytes == MODEL.read_bytes()
         original = find_element(imported, sid="S_IN", element_kind="species")
@@ -127,6 +130,33 @@ def test_cancel_blocks_overlap_and_late_work_cannot_replace_a_retry(species_work
         session.shutdown_species()
 
 
+@pytest.mark.parametrize("method", ["bm25", "", None, []])
+def test_unknown_species_retrieval_methods_are_rejected(method):
+    with pytest.raises(ContractError, match="Choose Direct or RAG"):
+        validate_configuration({"provider": "openai", "method": method})
+
+
+def test_rag_resource_gate_and_propagation(monkeypatch, tmp_path, species_workers):
+    monkeypatch.setenv("AAAIM_CHECKOUT", str(tmp_path))
+    session, imported = opened_session()
+    try:
+        assert "existing Chroma store" in imported["session"]["rag_prerequisite"]
+        with pytest.raises(ContractError, match="existing Chroma store"):
+            start(session, model="gpt-test-rag", method="rag")
+        assert not species_workers
+        assert not (tmp_path / "data").exists()
+        assert "species_run" not in session.contract_payload()["session"]
+        monkeypatch.setattr(species_run, "rag_prerequisite", lambda checkout: None)
+        run = start(session, model="gpt-test-rag", method="rag")
+        completed = result(session)
+        assert completed["run_id"] == run["id"]
+        assert run["configuration"]["method"] == completed["configuration"]["method"] == "rag"
+        assert "Retrieval method: RAG" in run["events"][0]["message"]
+        assert completed["session"]["species_run"]["stage"] == "preparing_results"
+    finally:
+        session.shutdown_species()
+
+
 @pytest.mark.parametrize("field", [
     "model", "external_confirmed", "device", "quantization", "max_new_tokens",
     "max_total_tokens", "prefill_chunk_size",
@@ -157,13 +187,15 @@ def test_local_configuration_accepts_absolute_directory_with_spaces_without_keys
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     path = local_model_directory()
     assert validate_configuration({"provider": "local", "model_dir": str(path)}) == {
-        "provider": "local", "model_dir": str(path.resolve()),
+        "provider": "local", "model_dir": str(path.resolve()), "method": "direct",
     }
     for bad in ("relative directory", str(path / "missing"), str(path / "config.json")):
         with pytest.raises(ContractError, match="path|directory"):
             validate_configuration({"provider": "local", "model_dir": bad})
     with pytest.raises(ContractError, match="Hosted providers require a model name"):
         validate_configuration({"provider": "openai", "model": "gpt-test", "model_dir": str(path)})
+    with pytest.raises(ContractError, match="requires Direct with Local model"):
+        validate_configuration({"provider": "local", "model_dir": str(path), "method": "rag"})
 
 
 def test_local_worker_constructs_native_interface_and_retains_prior_results_on_failure_and_cancel(
@@ -182,7 +214,7 @@ def test_local_worker_constructs_native_interface_and_retains_prior_results_on_f
         complete = result(session)
         run_id = complete["run_id"]
         assert complete["session"]["species_run"]["state"] == "completed"
-        assert running["session"]["species_run"]["configuration"] == {"provider": "local"}
+        assert running["session"]["species_run"]["configuration"] == {"provider": "local", "method": "direct"}
         assert complete["configuration"]["provider"] == "local"
         assert "model_dir" not in complete["configuration"]
         assert success.name not in json.dumps(complete)

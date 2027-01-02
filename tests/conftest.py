@@ -61,7 +61,8 @@ class SpeciesTable:
 
 
 def annotate_model(model_file, annotate, llm_model, method, entity_type, database, save_to, verbose):
-    assert (annotate, method, entity_type) == ("species", "direct", "auto")
+    assert (annotate, entity_type) == ("species", "auto")
+    assert method == ("rag" if llm_model == "gpt-test-rag" else "direct")
     assert database == ["chebi", "ncbigene", "uniprot"]
     assert Path(model_file).parent == Path.cwd() == Path(save_to).parent
     local = isinstance(llm_model, LocalLLM)

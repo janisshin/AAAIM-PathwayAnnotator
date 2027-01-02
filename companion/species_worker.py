@@ -18,7 +18,7 @@ class AcquisitionFailures(logging.Handler):
             self.failed = True
 
 
-def run(checkout: str, model: str, provider: str = "hosted") -> str:
+def run(checkout: str, model: str, provider: str, method: str) -> str:
     sys.path.insert(0, checkout)
     local = provider == "local"
     try:
@@ -44,7 +44,7 @@ def run(checkout: str, model: str, provider: str = "hosted") -> str:
     try:
         result = annotate_model(
             model_file=str(Path("model.xml").resolve()), annotate="species",
-            llm_model=llm_model, method="direct", entity_type="auto",
+            llm_model=llm_model, method=method, entity_type="auto",
             database=["chebi", "ncbigene", "uniprot"],
             save_to=str(Path("output").resolve()), verbose=False,
         )

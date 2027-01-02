@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import os
 import re
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from copy import deepcopy
 from dataclasses import dataclass, field
+from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
@@ -21,6 +24,12 @@ AAAIM_PIN = "f3c98fd166759996c4831a9d5b73550f1326b512"
 LOCAL_INTERFACE_PIN = "f3c98fd166759996c4831a9d5b73550f1326b512"
 LOCAL_UNAVAILABLE = "Native local inference is unavailable with the current AAAIM revision."
 PROVIDERS = {"openai": "OPENAI_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
+METHODS = {"direct": "Direct", "rag": "RAG"}
+LOCAL_RAG_UNAVAILABLE = "The pinned AAAIM revision requires Direct with Local model. Choose a hosted provider to use RAG."
+RAG_COLLECTIONS = (
+    "chebi_default_numonly", "ncbigene_default_tax9606", "ncbigene_default_tax10090",
+    "uniprot_default_tax9606", "uniprot_default_tax10090",
+)
 ACTIVE = {"running", "cancelling"}
 FAILURES = {
     "dependency": "AAAIM or its Python dependencies could not be imported. Check the bridge environment.",
@@ -43,9 +52,14 @@ def local_provider_available() -> bool:
 
 def validate_configuration(request: dict) -> dict[str, str]:
     provider, model = request.get("provider"), request.get("model")
+    method = request.get("method", "direct")
+    if not isinstance(method, str) or method not in METHODS:
+        raise ContractError("Choose Direct or RAG for species retrieval.")
     if provider == "local":
-        if request.keys() - {"provider", "model_dir", "replace_review"}:
-            raise ContractError("Local requests accept only a model directory and review-replacement confirmation.")
+        if request.keys() - {"provider", "model_dir", "method", "replace_review"}:
+            raise ContractError("Local requests accept only a model directory, retrieval method and review-replacement confirmation.")
+        if method == "rag":
+            raise ContractError(LOCAL_RAG_UNAVAILABLE)
         value = request.get("model_dir")
         if not isinstance(value, str) or not value.strip():
             raise ContractError("Enter the absolute path to the local model directory.")
@@ -62,7 +76,7 @@ def validate_configuration(request: dict) -> dict[str, str]:
             if isinstance(exc, ContractError):
                 raise
             raise ContractError("The local model directory could not be opened. Check the path and read access.") from exc
-        return {"provider": "local", "model_dir": str(directory)}
+        return {"provider": "local", "model_dir": str(directory), "method": method}
 
     if not isinstance(provider, str) or provider not in PROVIDERS:
         raise ContractError("Select OpenAI, OpenRouter or Local model.")
@@ -77,7 +91,59 @@ def validate_configuration(request: dict) -> dict[str, str]:
         raise ContractError("Confirm sending model-derived information to the external provider.")
     if not credential_status()[provider]:
         raise ContractError(f"Set {PROVIDERS[provider]} in the bridge environment and restart it.")
-    return {"provider": provider, "model": model}
+    return {"provider": provider, "model": model, "method": method}
+
+
+def rag_prerequisite(checkout: Path | None) -> str | None:
+    """Check existing resources without opening Chroma or loading an embedding model."""
+    if checkout is None:
+        return "Set AAAIM_CHECKOUT to the verified AAAIM checkout and restart the bridge to check RAG resources."
+    try:
+        storage = checkout.resolve() / "data" / "chroma_storage"
+        catalog = storage / "chroma.sqlite3"
+        if not catalog.is_file():
+            return "RAG needs an existing Chroma store at AAAIM_CHECKOUT/data/chroma_storage."
+        with closing(sqlite3.connect(f"{catalog.as_uri()}?mode=ro", uri=True, timeout=0.2)) as connection:
+            vectors = dict(connection.execute("""
+                SELECT collections.name, segments.id
+                FROM collections JOIN databases ON databases.id = collections.database_id
+                JOIN segments ON segments.collection = collections.id
+                WHERE databases.name = 'default_database' AND databases.tenant_id = 'default_tenant'
+                  AND collections.dimension = 384 AND segments.scope = 'VECTOR'
+            """))
+        missing = [
+            name for name in RAG_COLLECTIONS
+            if name not in vectors or not all(
+                (storage / vectors[name] / part).is_file()
+                for part in ("header.bin", "data_level0.bin", "length.bin", "link_lists.bin")
+            )
+        ]
+    except (OSError, RuntimeError, ValueError, sqlite3.Error):
+        return "RAG needs a readable, compatible Chroma catalog in AAAIM_CHECKOUT/data/chroma_storage."
+    if missing:
+        return "RAG needs populated all-MiniLM-L6-v2 Chroma collections: " + ", ".join(missing) + "."
+    if not all(find_spec(name) for name in ("chromadb", "sentence_transformers", "huggingface_hub")):
+        return "RAG needs ChromaDB, sentence-transformers and huggingface-hub in the AAAIM environment."
+    try:
+        from huggingface_hub import try_to_load_from_cache
+    except ImportError:
+        return "RAG needs a working huggingface-hub installation in the AAAIM environment."
+
+    repo = "sentence-transformers/all-MiniLM-L6-v2"
+    cache = os.getenv("SENTENCE_TRANSFORMERS_HOME") or None
+
+    def cached(filename: str) -> bool:
+        try:
+            path = try_to_load_from_cache(repo, filename, cache_dir=cache)
+        except (OSError, ValueError):
+            return False
+        return isinstance(path, str) and Path(path).is_file()
+
+    if not all(cached(name) for name in ("config.json", "modules.json", "tokenizer.json", "1_Pooling/config.json")) or (
+        not any(cached(name) for name in ("model.safetensors", "pytorch_model.bin"))
+    ):
+        return "RAG needs an existing sentence-transformers/all-MiniLM-L6-v2 snapshot in the AAAIM interpreter's Hugging Face cache."
+    return None
 
 
 def checkout_path() -> Path:
@@ -130,6 +196,9 @@ def launch_worker(source: bytes, configuration: dict[str, str]) -> Worker:
     if local and not local_provider_available():
         raise ContractError(LOCAL_UNAVAILABLE)
     checkout = checkout_path()
+    if configuration["method"] == "rag":
+        if reason := rag_prerequisite(checkout):
+            raise ContractError(reason)
     scratch = TemporaryDirectory(prefix="aaaim-species-")
     work = Path(scratch.name)
     try:
@@ -141,17 +210,18 @@ def launch_worker(source: bytes, configuration: dict[str, str]) -> Worker:
         if local:
             env.pop("OPENAI_BASE_URL", None)
             env["HF_HUB_DISABLE_TELEMETRY"] = "1"
-            model_args = [configuration["model_dir"], "local"]
+            model = configuration["model_dir"]
         else:
             # Use the endpoint named in the confirmation, even if the host overrides it.
             env["OPENAI_BASE_URL"] = "https://api.openai.com/v1"
-            model_args = [configuration["model"]]
+            model = configuration["model"]
         env["PYTHON_DOTENV_DISABLED"] = "1"
         env["HF_HUB_OFFLINE"] = "1"
         env["TRANSFORMERS_OFFLINE"] = "1"
+        env["ANONYMIZED_TELEMETRY"] = "False"
         process = subprocess.Popen(
             [sys.executable, "-I", "-B", str(Path(__file__).with_name("species_worker.py")),
-             str(checkout), *model_args],
+             str(checkout), model, provider, configuration["method"]],
             cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
@@ -171,6 +241,7 @@ class SpeciesRun:
     started_at_ms: int = field(default_factory=lambda: int(time() * 1000))
     duration: float | None = None
     state: str = "running"
+    stage: str = "initializing"
     events: list[dict[str, str]] = field(default_factory=list)
     cancel: Event = field(default_factory=Event)
 
@@ -180,7 +251,7 @@ class SpeciesRun:
     def payload(self) -> dict:
         return {
             "id": self.run_id, "session_id": self.session_id, "fingerprint": self.fingerprint,
-            "configuration": dict(self.configuration), "state": self.state,
+            "configuration": dict(self.configuration), "state": self.state, "stage": self.stage,
             "started_at_ms": self.started_at_ms, "duration_seconds": self.duration,
             "events": deepcopy(self.events),
         }
@@ -195,7 +266,7 @@ def translate_results(document: dict, run: SpeciesRun, rows: list[dict]) -> dict
         model_snapshot={"model_id": document["model_id"], "model_revision": document["model_revision"],
                         "species": species},
         run_id=run.run_id, species_rows=rows,
-        configuration={**run.configuration, "annotate": "species", "method": "direct",
+        configuration={**run.configuration, "annotate": "species",
                        "entity_type": "auto", "database": ["chebi", "ncbigene", "uniprot"]},
         provenance={"source_pin_aaaim": AAAIM_PIN, "source": "live_species"},
     )

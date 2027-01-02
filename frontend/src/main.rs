@@ -14,7 +14,7 @@ use web_sys::{Headers, Request, RequestInit, Response};
 mod session_log;
 mod species_annotation;
 use session_log::{SessionLog, SessionLogPanel, Severity};
-use species_annotation::{SpeciesConfig, SpeciesControls, SpeciesStatus};
+use species_annotation::SpeciesStatus;
 
 const DISPLAY_LIMIT: usize = 5;
 
@@ -124,7 +124,6 @@ fn App() -> impl IntoView {
                         }
                     />
                 </label>
-                <SpeciesControls/>
                 <button
                     class="link"
                     title="How to use the annotator"
@@ -152,7 +151,6 @@ fn App() -> impl IntoView {
                     "Synthetic saved AAAIM results · Review decisions only"
                 }
             }}</p>
-            <SpeciesConfig/>
             <SpeciesStatus/>
             {move || ctx.document.get().and_then(|doc| doc.get("import_notices").cloned())
                 .and_then(|notices| notices.as_array().cloned())
@@ -890,9 +888,6 @@ fn result_candidates(doc: &Value, item: &Value, ctx: Ctx) -> AnyView {
                 <h5>"Ranked alternatives"</h5>
                 {abstained.then(|| view! {
                     <p class="muted">"These candidates were retrieved but not endorsed by AAAIM."</p>
-                })}
-                {(!abstained && item["engine_result"]["ranking_provenance"].as_str() == Some("retrieval")).then(|| view! {
-                    <p class="muted">"These candidates keep AAAIM retrieval order. Rank 1 is not treated as an LLM-endorsed recommendation."</p>
                 })}
                 {alternatives.into_iter().map(|(index, displayed)| {
                     candidate_card(doc, item, displayed, index, ctx)
